@@ -27,7 +27,7 @@ export interface ApiNetworkStatus {
 export interface ApiReadiness {
   status: "ready" | "degraded";
   stellar_rpc: "connected" | "unavailable";
-  database: "connected" | "unavailable" | "not-configured";
+  database: "connected" | "schema-behind" | "unavailable" | "not-configured";
   payments: "disabled";
 }
 

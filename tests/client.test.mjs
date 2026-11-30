@@ -99,6 +99,16 @@ test("readiness fails closed when upstream claims payments are enabled", async (
   await assert.rejects(client.readiness(), (e) => e instanceof ApiError && e.status === 502);
 });
 
+test("readiness accepts a database whose schema is behind as degraded, never ready", async () => {
+  const body = (b) => async () => new Response(JSON.stringify(b), { status: 200, headers: { "content-type": "application/json" } });
+  const ok = new StealthBridgeClient({ apiBaseUrl: "https://api.example", network: "testnet",
+    fetchImpl: body({ status: "degraded", stellar_rpc: "connected", database: "schema-behind", payments: "disabled" }) });
+  assert.equal((await ok.readiness()).database, "schema-behind");
+  const lie = new StealthBridgeClient({ apiBaseUrl: "https://api.example", network: "testnet",
+    fetchImpl: body({ status: "ready", stellar_rpc: "connected", database: "schema-behind", payments: "disabled" }) });
+  await assert.rejects(lie.readiness(), (e) => e instanceof ApiError && e.status === 502);
+});
+
 test("the removed public payment, corridor and governance reads no longer exist", () => {
   const client = new StealthBridgeClient({ apiBaseUrl: "https://api.example", network: "testnet" });
   for (const name of ["capabilities", "corridors", "corridorsPage", "contracts", "governanceSnapshot", "smartAccountKit", "observerActivity"])

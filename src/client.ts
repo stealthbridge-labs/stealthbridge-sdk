@@ -60,7 +60,7 @@ function networkStatus(value:unknown):value is NetworkStatus{
 function readiness(value:unknown):value is Readiness {
  return object(value)&&["ready","degraded"].includes(String(value.status)) &&
   ["connected","unavailable"].includes(String(value.stellar_rpc)) &&
-  ["connected","unavailable","not-configured"].includes(String(value.database)) &&
+  ["connected","schema-behind","unavailable","not-configured"].includes(String(value.database)) &&
   value.payments==="disabled" &&
   (value.status==="ready") ===
    (value.stellar_rpc==="connected"&&value.database==="connected");

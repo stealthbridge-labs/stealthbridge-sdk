@@ -147,7 +147,7 @@ components:
       properties:
         status: {type: string, enum: [ready, degraded]}
         stellar_rpc: {type: string, enum: [connected, unavailable]}
-        database: {type: string, enum: [connected, unavailable, not-configured]}
+        database: {type: string, enum: [connected, schema-behind, unavailable, not-configured]}
         payments: {type: string, const: disabled}
     NetworkStatus:
       type: object
