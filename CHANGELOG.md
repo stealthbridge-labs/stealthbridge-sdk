@@ -10,7 +10,7 @@ Not published. Publishing to npm needs owner approval.
 
 - `validFeatureReadiness` and `StealthBridgeClient.featureReadiness()`: strict reader for the backend's
   `GET /v1/diagnostics/features`. It reports per feature whether this deployment can actually run it: the payment
-  lifecycle (idempotency and outbox) and saved recipients, from schema evidence. `private_payments` accepts only
+  lifecycle (idempotency and outbox), saved recipients and maker-checker business payments, from schema evidence. `private_payments` accepts only
   `"unavailable"`.
 - `validIdempotencyKey`, `newIdempotencyKey`, `prepareRequest`: build passkey-payment prepare bodies with a
   client-chosen idempotency key, matching the backend's 16-64 URL-safe character rule.
