@@ -24,12 +24,12 @@ test("rejects incorrect network returned by a compromised service",async()=>{
 });
 
 test("surfaces malformed, excessive, or unexpected JSON, or wrong content-type",async()=>{
- for(const body of ["broken json",JSON.stringify({payments_enabled:true}),"x".repeat(65537)]){
+ for(const body of ["broken json",JSON.stringify({status:"ready",stellar_rpc:"connected",database:"connected",payments:"enabled"}),"x".repeat(65537)]){
   const api=client(async()=>new Response(body,{headers:jsonHeaders}));
-  await assert.rejects(api.capabilities(),e=>e instanceof ApiError&&e.status===502);
+  await assert.rejects(api.readiness(),e=>e instanceof ApiError&&e.status===502);
  }
- const apiWrongType=client(async()=>new Response(JSON.stringify({payments_enabled:true,confidential_token_verified:true,private_payments_verified:true,fiat_payouts_enabled:true}),{headers:{"content-type":"text/html"}}));
- await assert.rejects(apiWrongType.capabilities(),e=>e instanceof ApiError&&e.status===502);
+ const apiWrongType=client(async()=>new Response(JSON.stringify({status:"ready",stellar_rpc:"connected",database:"connected",payments:"disabled"}),{headers:{"content-type":"text/html"}}));
+ await assert.rejects(apiWrongType.readiness(),e=>e instanceof ApiError&&e.status===502);
 });
 
 test("explicit abort is propagated without any fabricated response",async()=>{
@@ -37,7 +37,7 @@ test("explicit abort is propagated without any fabricated response",async()=>{
  const api=client((_url,options)=>new Promise((_resolve,reject)=>{
   options.signal.addEventListener("abort",()=>reject(options.signal.reason),{once:true});
  }));
- const pending=api.corridors({signal:controller.signal});
+ const pending=api.network({signal:controller.signal});
  controller.abort();
  await assert.rejects(pending);
 });
@@ -55,17 +55,16 @@ test("opt-in retries 503 GETs only until a live response succeeds",async()=>{
  const api=client(async()=>{
   calls++;
   if(calls<3)return new Response("",{status:503});
-  return new Response(JSON.stringify({payments_enabled:false,confidential_token_verified:false,
-   private_payments_verified:false,fiat_payouts_enabled:false}),{status:200,headers:jsonHeaders});
+  return new Response(JSON.stringify({status:"ready",stellar_rpc:"connected",database:"connected",payments:"disabled"}),{status:200,headers:jsonHeaders});
  });
- const result=await api.capabilities({retries:2});
+ const result=await api.readiness({retries:2});
  assert.equal(calls,3);
- assert.equal(result.payments_enabled,false);
+ assert.equal(result.payments,"disabled");
 });
 test("non-retryable 404 does not repeat a GET",async()=>{
  let calls=0;
  const api=client(async()=>{calls++;return new Response("",{status:404});});
- await assert.rejects(api.corridors({retries:2}),e=>e instanceof ApiError&&e.status===404);
+ await assert.rejects(api.network({retries:2}),e=>e instanceof ApiError&&e.status===404);
  assert.equal(calls,1);
 });
 test("streaming response is capped before reading unlimited bytes",async()=>{
@@ -78,26 +77,19 @@ test("streaming response is capped before reading unlimited bytes",async()=>{
   }
  });
  const api=client(async()=>new Response(stream));
- await assert.rejects(api.capabilities(),e=>e instanceof ApiError&&e.status===502);
+ await assert.rejects(api.readiness(),e=>e instanceof ApiError&&e.status===502);
  assert.ok(pulled<11,"response reader must cancel before consuming the entire body");
 });
 test("abort during retry delay stops further network requests",async()=>{
  const controller=new AbortController();
  let attempts=0;
  const api=client(async()=>{attempts++;return new Response("",{status:503});});
- const pending=api.corridors({retries:2,signal:controller.signal});
+ const pending=api.network({retries:2,signal:controller.signal});
  setTimeout(()=>controller.abort(new Error("cancelled by user")),15);
  await assert.rejects(pending,/cancelled by user/);
  assert.equal(attempts,1);
 });
 
-test("rejects malformed public corridor identity instead of returning unsafe records",async()=>{
- const api=client(async()=>new Response(JSON.stringify([{
-  id:"../../private",origin_country:"US",destination_country:"US",
-  asset_code:"CORRUPT",asset_issuer:null,privacy_rail:"private-payments"
- }])));
- await assert.rejects(api.corridors(),e=>e instanceof ApiError&&e.status===502);
-});
 test("rejects impossible transaction ledger order and malformed timestamp",async()=>{
  const api=client(async()=>new Response(JSON.stringify({
   hash:HASH,status:"SUCCESS",ledger:100,latest_ledger:90,
@@ -112,18 +104,17 @@ test("configured safe GET retries apply without per-call overrides",async()=>{
  const api=client(async()=>{
   calls++;
   if(calls===1)return new Response("",{status:503});
-  return new Response(JSON.stringify({payments_enabled:false,confidential_token_verified:false,
-   private_payments_verified:false,fiat_payouts_enabled:false}),{headers:jsonHeaders});
+  return new Response(JSON.stringify({status:"ready",stellar_rpc:"connected",database:"connected",payments:"disabled"}),{headers:jsonHeaders});
  },{maxRetries:1,retryBackoffMs:0});
- const flags=await api.capabilities();
+ const flags=await api.readiness();
  assert.equal(calls,2);
- assert.equal(flags.payments_enabled,false);
+ assert.equal(flags.payments,"disabled");
 });
 
 test("per-call retry override can disable configured retries",async()=>{
  let calls=0;
  const api=client(async()=>{calls++;return new Response("",{status:503});},
   {maxRetries:2,retryBackoffMs:0});
- await assert.rejects(api.capabilities({retries:0}),e=>e instanceof ApiError&&e.status===503);
+ await assert.rejects(api.readiness({retries:0}),e=>e instanceof ApiError&&e.status===503);
  assert.equal(calls,1);
 });

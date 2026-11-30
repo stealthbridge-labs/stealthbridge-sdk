@@ -1,22 +1,9 @@
-import {validSmartAccountKitSnapshot,type SmartAccountKitSnapshot} from "./smart-account-kit.js";
-import {validPlatformCatalog, type PlatformCatalog} from "./platform.js";
-import {validGovernanceRelease, type GovernanceRelease} from "./governance-release.js";
-import {validGovernanceCode, type GovernanceCodeObservation} from "./governance-code.js";
-import {validGovernanceAdministrator, type GovernanceAdministratorObservation} from "./governance-administrator.js";
-import {validGovernanceSnapshot,type GovernanceSnapshot} from "./governance-snapshot.js";
-import type {Capabilities,Corridor,Network,NetworkStatus,TransactionObservation,CorridorPage,LedgerCheckpoint,Readiness,ContractDiscovery,PublicSorobanInterface} from "./types.js";
-import {assertActivityFilters,validateActivityPage,isContractStrKey} from "./observer-activity.js";
-import {validContractObservation,type ContractObservation} from "./contract-observation.js";
+import type {Network,NetworkStatus,TransactionObservation,Readiness} from "./types.js";
 import {validRecipientPresence,type RecipientPresence} from "./recipient-presence.js";
 import {validClassicRecipientPresence,type ClassicRecipientPresence} from "./classic-recipient-presence.js";
-import {canonicalMuxedAccountAddress,canonicalMuxedContractAddress,canonicalStellarAccountAddress} from "./wallet.js";
-import {validObserverSchema,type ObserverSchema} from "./observer-schema.js";
+import {canonicalMuxedAccountAddress,canonicalMuxedContractAddress,canonicalStellarAccountAddress,isContractAddress} from "./wallet.js";
 import {validDependencyDiagnostics,type DependencyDiagnostics} from "./dependency-diagnostics.js";
 import {validFeatureReadiness,type FeatureReadiness} from "./feature-readiness.js";
-import {validCorridorPreflight,type CorridorPreflight} from "./corridor-preflight.js";
-import {assertBusinessRouteIds,validCorridorBatch,type CorridorBatch} from "./business-batch.js";
-import {validCorridorBatchPreflight,type CorridorBatchPreflight} from "./business-batch-preflight.js";
-import type {ActivityFilters,PublicActivityPage} from "./observer-activity.js";
 
 export interface ClientConfig {
  apiBaseUrl:string;
@@ -52,16 +39,6 @@ export interface RequestOptions {
 }
 /** Optional freshness threshold for a verified Stellar Testnet RPC observation. */
 export interface FreshNetworkOptions extends RequestOptions { maxAgeSeconds?:number; }
-/** Optional public catalog filters: metadata only, not settlement eligibility. */
-export interface CorridorFilterOptions {
- originCountry?:string;
- destinationCountry?:string;
- privacyRail?:"confidential-token"|"private-payments";
-}
-export interface CorridorPageOptions extends RequestOptions, CorridorFilterOptions { after?:string; limit?:number; }
-/** Hard-capped iteration: protects UI services from unbounded catalog scans. */
-export interface CorridorScanOptions extends RequestOptions, CorridorFilterOptions { pageSize?:number; maxPages?:number; }
-
 export class ApiError extends Error {
  constructor(public readonly status:number,public readonly path:string,
   public readonly code:string|null=null,public readonly traceId:string|null=null) {
@@ -70,71 +47,6 @@ export class ApiError extends Error {
 }
 function object(value:unknown):value is Record<string,unknown>{
  return value!==null && typeof value==="object" && !Array.isArray(value);
-}
-/** Do not interpret a method inventory as proof of an on-chain instance. */
-function sourceInterface(value:unknown):value is PublicSorobanInterface {
- if(!object(value)||value.schemaVersion!==1||value.network!=="testnet"||
-    value.status!=="source-interface-only"||
-    value.disclaimer!=="Soroban source method inventory only; not proof of deployed contracts or private transfers"||
-    !object(value.contracts))return false;
- const expected={
-  "corridor-registry":{
-   source:"contracts/corridor-registry/src/lib.rs",
-   reads:["get_admin","pending_admin","is_paused","is_enabled"],
-   writes:["propose_admin","cancel_admin_proposal","accept_admin","set_paused","set_enabled"],
-  },
-  "governance-gate":{
-   source:"contracts/governance-gate/src/lib.rs",
-   reads:["get_admin","corridor_registry","policy_registry","public_flags_allow"],
-   writes:[],
-  },
-  "policy-registry":{
-   source:"contracts/policy-registry/src/lib.rs",
-   reads:["admin","pending_admin","is_paused","get_rule","is_effective"],
-   writes:["propose_admin","cancel_admin_proposal","accept_admin","set_paused","set_rule"],
-  },
- } as const;
- if(Object.keys(value.contracts).sort().join(",")!==Object.keys(expected).sort().join(","))return false;
- for(const [name,definition] of Object.entries(expected)){
-  const row=value.contracts[name];
-  if(!object(row)||!object(row.reads)||!Array.isArray(row.writes)||row.source!==definition.source)
-   return false;
-  if(Object.keys(row.reads).sort().join(",")!==[...definition.reads].sort().join(",")||
-     row.writes.some((method:unknown)=>typeof method!=="string")||
-     [...row.writes].sort().join(",")!==[...definition.writes].sort().join(","))
-   return false;
-  for(const method of definition.reads){
-   const item=row.reads[method];
-   if(!object(item)||!Array.isArray(item.args)||
-      !item.args.every((arg:unknown)=>typeof arg==="string")||
-      typeof item.returns!=="string")return false;
-  }
-  if(name==="governance-gate"){
-   const guard=row.reads.public_flags_allow;
-   if(!object(guard)||!Array.isArray(guard.args)||
-      guard.args.length!==2||guard.args[0]!=="String"||
-      guard.args[1]!=="String"||guard.returns!=="bool")return false;
-  }
- }
- return true;
-}
-/** Distinguishes upstream manifest claims from independently proven execution. */
-function canonicalUndeployedManifest(value:unknown):boolean{
- if(!object(value)||value.schemaVersion!==1||value.network!=="testnet"||
-    value.status!=="not-deployed"||value.verified!==false||!object(value.contractAddresses)||
-    Object.keys(value.contractAddresses).length!==0||!object(value.assetIssuers)||
-    Object.keys(value.assetIssuers).length!==0||!Array.isArray(value.txHashes)||value.txHashes.length!==0||
-    (value.notes!==undefined&&typeof value.notes!=="string"))return false;
- const required=["schemaVersion","network","status","verified","contractAddresses","assetIssuers","txHashes"];
- return required.every(key=>Object.hasOwn(value,key))&&Object.keys(value).every(key=>[...required,"notes"].includes(key));
-}
-function contractDiscovery(value:unknown):value is ContractDiscovery{
- if(!object(value)||value.network!=="testnet" ||
-    value.source!=="stealthbridge-contracts/deployments/testnet/manifest.json" ||
-    value.on_chain_verified!==false || value.payment_execution_enabled!==false ||
-    !sourceInterface(value.public_interface))
-   return false;
- return canonicalUndeployedManifest(value.manifest);
 }
 function networkStatus(value:unknown):value is NetworkStatus{
  return object(value) && value.network==="testnet" &&
@@ -145,13 +57,6 @@ function networkStatus(value:unknown):value is NetworkStatus{
   typeof value.ledger_hash==="string" && /^[0-9a-f]{64}$/i.test(value.ledger_hash) &&
   typeof value.ledger_closed_at_unix==="string" && /^[0-9]{1,20}$/.test(value.ledger_closed_at_unix);
 }
-function ledgerCheckpoint(value:unknown):value is LedgerCheckpoint {
- return object(value)&&Number.isSafeInteger(value.ledger_sequence)&&
-  typeof value.ledger_sequence==="number"&&value.ledger_sequence>0&&
-  typeof value.ledger_hash==="string"&&/^[0-9a-f]{64}$/i.test(value.ledger_hash)&&
-  typeof value.ledger_closed_at_unix==="string"&&/^[0-9]{1,20}$/.test(value.ledger_closed_at_unix)&&
-  value.source==="stellar-rpc";
-}
 function readiness(value:unknown):value is Readiness {
  return object(value)&&["ready","degraded"].includes(String(value.status)) &&
   ["connected","unavailable"].includes(String(value.stellar_rpc)) &&
@@ -159,21 +64,6 @@ function readiness(value:unknown):value is Readiness {
   value.payments==="disabled" &&
   (value.status==="ready") ===
    (value.stellar_rpc==="connected"&&value.database==="connected");
-}
-function capabilities(value:unknown):value is Capabilities{
- return object(value) && ["payments_enabled","confidential_token_verified",
-  "private_payments_verified","fiat_payouts_enabled"].every(k=>value[k]===false);
-}
-function corridor(value:unknown):value is Corridor {
- return object(value)&&typeof value.id==="string"&&
-  /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value.id)&&
-  typeof value.origin_country==="string"&&/^[A-Z]{2}$/.test(value.origin_country)&&
-  typeof value.destination_country==="string"&&/^[A-Z]{2}$/.test(value.destination_country)&&
-  value.origin_country!==value.destination_country&&
-  typeof value.asset_code==="string"&&/^[a-zA-Z0-9_:-]{1,64}$/.test(value.asset_code)&&
-  (value.asset_issuer===null||(typeof value.asset_issuer==="string"&&
-   value.asset_issuer.length>0&&value.asset_issuer.length<=128))&&
-  ["confidential-token","private-payments"].includes(String(value.privacy_rail));
 }
 function observation(value:unknown):value is TransactionObservation {
  return object(value)&&typeof value.hash==="string"&&/^[a-f0-9]{64}$/i.test(value.hash)&&
@@ -184,23 +74,6 @@ function observation(value:unknown):value is TransactionObservation {
   value.source==="stellar-rpc";
 }
 
-/** Narrow the untrusted backend payload before ordering/cursor checks. */
-function corridorPageValid(value:unknown,limit:number,after?:string,filters:CorridorFilterOptions={}):value is CorridorPage{
- if(!object(value)||!Array.isArray(value.items)||value.items.length>limit ||
-    !value.items.every(corridor))return false;
- const items:Corridor[]=value.items;
- const cursor=value.next_cursor;
- if(cursor!==null&&(typeof cursor!=="string"||
-   !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(cursor)))return false;
- if(cursor!==null&&(items.length===0 ||
-   cursor.toLowerCase()!==items[items.length-1].id.toLowerCase()))return false;
- return items.every((item,index)=> (index===0 ||
-   items[index-1].id.toLowerCase()<item.id.toLowerCase()) &&
-   (after===undefined||item.id.toLowerCase()>after.toLowerCase()) &&
-   (filters.originCountry===undefined||item.origin_country===filters.originCountry) &&
-   (filters.destinationCountry===undefined||item.destination_country===filters.destinationCountry) &&
-   (filters.privacyRail===undefined||item.privacy_rail===filters.privacyRail));
-}
 const MAX_JSON_BYTES=65536;
 export class StealthBridgeClient {
  private readonly base:string;
@@ -313,30 +186,6 @@ export class StealthBridgeClient {
    signal.addEventListener("abort",abort,{once:true});
   });
  }
- /** Query product scope without acquiring payment authority. */
- platformModules(options?:RequestOptions):Promise<PlatformCatalog>{
-  return this.read("/v1/platform/modules",validPlatformCatalog,options);
- }
- /** Read the authoritative *undeployed* contract snapshot, never a claimed payout. */
- contracts(options?:RequestOptions):Promise<ContractDiscovery>{
-  return this.read("/v1/contracts",contractDiscovery,options);
- }
- /** Observe stored current administrators; never imply signer control or custody. */
- governanceAdministrator(options?:RequestOptions):Promise<GovernanceAdministratorObservation>{
-  return this.read("/v1/governance/admin",validGovernanceAdministrator,options);
- }
- /** Read the current TESTNET contract instance executable hashes, not user funds. */
- governanceCode(options?:RequestOptions):Promise<GovernanceCodeObservation>{
-  return this.read("/v1/governance/code",validGovernanceCode,options);
- }
- /** Public Testnet deployment receipts; explicitly not fresh WASM or signing authority. */
- governanceRelease(options?:RequestOptions):Promise<GovernanceRelease>{
-  return this.read("/v1/governance/release",validGovernanceRelease,options);
- }
- /** Single-ledger public governance observations. Never permits payment execution. */
- governanceSnapshot(options?:RequestOptions):Promise<GovernanceSnapshot>{
-  return this.read("/v1/governance/snapshot",validGovernanceSnapshot,options);
- }
  /** Live, bounded Testnet dependency diagnostics; never financial readiness. */
  dependencyDiagnostics(options?:RequestOptions):Promise<DependencyDiagnostics>{
   return this.read("/v1/diagnostics",
@@ -347,15 +196,6 @@ export class StealthBridgeClient {
   return this.read("/v1/diagnostics/features",
    (v):v is FeatureReadiness=>validFeatureReadiness(v,Math.floor(Date.now()/1000)),options);
  }
- /** Read-only SQLx schema diagnostic; never evidence of a running worker. */
- observerSchema(options?:RequestOptions):Promise<ObserverSchema>{
-  return this.read("/v1/observer/schema",validObserverSchema,options);
- }
- /** Public upstream artifact health; never customer deployment or payment authority. */
- smartAccountKit(options?:RequestOptions):Promise<SmartAccountKitSnapshot>{
-  return this.read("/v1/wallet/smart-account-kit",validSmartAccountKitSnapshot,options);
- }
-
  /** Consent-based public G/M-account presence on Stellar Testnet. */
  classicRecipientPresence(address:string,options?:RequestOptions):Promise<ClassicRecipientPresence>{
   if(canonicalStellarAccountAddress(address)!==address&&canonicalMuxedAccountAddress(address)!==address)
@@ -365,32 +205,10 @@ export class StealthBridgeClient {
  }
  /** Minimal recipient presence (C or W underlying contract), never an executable hash or smart-account authority. */
  recipientPresence(address:string,options?:RequestOptions):Promise<RecipientPresence>{
-  if(!isContractStrKey(address)&&canonicalMuxedContractAddress(address)!==address)
+  if(!isContractAddress(address)&&canonicalMuxedContractAddress(address)!==address)
    throw new TypeError("Invalid Stellar contract address");
   return this.read("/v1/wallet/recipient/"+address,
     (value):value is RecipientPresence=>validRecipientPresence(value,address),options);
- }
- contractObservation(address:string,options?:RequestOptions):Promise<ContractObservation>{
-  if(!isContractStrKey(address))throw new TypeError("Use a checksummed Stellar C-address.");
-  return this.read("/v1/wallet/contracts/"+address,
-   (value):value is ContractObservation=>validContractObservation(value,address),options);
- }
- /** Last persisted opt-in observer head. 404 means no checkpoint, not a fictional ledger. */
- observerHead(options?:RequestOptions):Promise<LedgerCheckpoint>{
-  return this.read("/v1/observer",ledgerCheckpoint,options);
- }
- /** Bounded, historical PUBLIC Soroban event identifiers from the read-only journal.
-  * Never treats an event as a verified private transfer, payout or proof.
-  */
- observerActivity(options:ActivityFilters&RequestOptions={}):Promise<PublicActivityPage>{
-  const limit=assertActivityFilters(options);
-  const params=new URLSearchParams({limit:String(limit)});
-  if(options.contractId)params.set("contract_id",options.contractId);
-  if(options.before)params.set("before",options.before);
-  const filters:ActivityFilters={limit,...(options.contractId?{contractId:options.contractId}:{}),
-   ...(options.before?{before:options.before}:{})};
-  return this.read("/v1/observer/activity?"+params,
-    (value):value is PublicActivityPage=>validateActivityPage(value,filters),options);
  }
  /** Read dependency health, explicitly not evidence of live payment capability. */
  readiness(options?:RequestOptions):Promise<Readiness>{
@@ -415,98 +233,7 @@ export class StealthBridgeClient {
    throw new ApiError(503,"/v1/network","STALE_LEDGER");
   return status;
  }
- capabilities(options?:RequestOptions):Promise<Capabilities>{
-  return this.read("/v1/capabilities",capabilities,options);
- }
- corridors(options?:RequestOptions):Promise<Corridor[]>{
-  return this.read("/v1/corridors",(v):v is Corridor[]=>
-   Array.isArray(v)&&v.length<=10000&&v.every(corridor),options);
- }
- /** Bounded keyset pagination; cursor comes only from a real API response. */
- corridorsPage(options:CorridorPageOptions={}):Promise<CorridorPage>{
-  const limit=options.limit??25;
-  if(!Number.isInteger(limit)||limit<1||limit>100)
-   throw new RangeError("Page limit must be between 1 and 100");
-  const after=options.after;
-  if(after!==undefined&&!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(after))
-   throw new TypeError("Cursor must be a UUID returned by the corridor API");
-  for(const country of [options.originCountry,options.destinationCountry]){
-   if(country!==undefined&&!/^[A-Z]{2}$/.test(country))
-    throw new TypeError("Corridor country filters must be uppercase two-letter codes");
-  }
-  if(options.privacyRail!==undefined&&
-     !["confidential-token","private-payments"].includes(options.privacyRail))
-   throw new TypeError("Unsupported corridor privacy-rail metadata filter");
-  const params=new URLSearchParams({limit:String(limit)});
-  if(after)params.set("after",after.toLowerCase());
-  if(options.originCountry!==undefined)params.set("origin_country",options.originCountry);
-  if(options.destinationCountry!==undefined)params.set("destination_country",options.destinationCountry);
-  if(options.privacyRail!==undefined)params.set("privacy_rail",options.privacyRail);
-  return this.read("/v1/corridors/page?"+params.toString(),
-   (value):value is CorridorPage=>corridorPageValid(value,limit,after,options),options);
- }
-
- /**
-  * Iterate verified, actual operator-configured corridor pages, with a hard
-  * upper bound and a replay/loop guard. The caller owns cancellation.
-  *
-  * This does NOT establish a live payment provider or available liquidity.
-  */
- async *scanCorridors(options:CorridorScanOptions={}):AsyncGenerator<Corridor,void,void>{
-  const pageSize=options.pageSize??25,maxPages=options.maxPages??20;
-  if(!Number.isSafeInteger(maxPages)||maxPages<1||maxPages>100)
-   throw new RangeError("maxPages must be between 1 and 100");
-  if(!Number.isSafeInteger(pageSize)||pageSize<1||pageSize>100)
-   throw new RangeError("pageSize must be between 1 and 100");
-  let after:string|undefined;
-  const visited=new Set<string>();
-  for(let pageNumber=0;pageNumber<maxPages;pageNumber++){
-   options.signal?.throwIfAborted();
-   const pageOptions:CorridorPageOptions={limit:pageSize};
-   if(options.originCountry!==undefined)pageOptions.originCountry=options.originCountry;
-   if(options.destinationCountry!==undefined)pageOptions.destinationCountry=options.destinationCountry;
-   if(options.privacyRail!==undefined)pageOptions.privacyRail=options.privacyRail;
-   if(after!==undefined)pageOptions.after=after;
-   if(options.signal!==undefined)pageOptions.signal=options.signal;
-   if(options.retries!==undefined)pageOptions.retries=options.retries;
-   const page=await this.corridorsPage(pageOptions);
-   for(const item of page.items){
-    if(visited.has(item.id))throw new ApiError(502,"/v1/corridors/page");
-    visited.add(item.id);
-    yield item;
-   }
-   if(page.next_cursor===null)return;
-   if(page.next_cursor===after)throw new ApiError(502,"/v1/corridors/page");
-   after=page.next_cursor;
-  }
-  // A finite page cap is intentional; consumers can use explicit cursors
-  // for larger catalogs rather than silently fetching forever.
- }
- /** Inspect one enabled, operator-configured corridor from real database state. */
- corridor(id:string,options?:RequestOptions):Promise<Corridor>{
-  if(!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id))
-    throw new TypeError("Corridor ID must be a valid UUID");
-  return this.read("/v1/corridors/"+id.toLowerCase(),corridor,options);
- }
- /** Fresh operator-batch metadata and network/schema diagnostics; never a payment authorization. */
- corridorBatchPreflight(ids:readonly string[],options?:RequestOptions):Promise<CorridorBatchPreflight>{
-  const checked=assertBusinessRouteIds(ids);
-  return this.read("/v1/corridors/batch/preflight?ids="+checked.join(","),
-   (v):v is CorridorBatchPreflight=>validCorridorBatchPreflight(v,checked),options);
- }
- /** Fetch up to eight operator-configured public routes by ID; recipients and amounts NEVER leave the caller. */
- corridorBatch(ids:readonly string[],options?:RequestOptions):Promise<CorridorBatch>{
-  const validated=assertBusinessRouteIds(ids);
-  return this.read("/v1/corridors/batch?ids="+validated.join(","),
-   (value):value is CorridorBatch=>validCorridorBatch(value,validated),options);
- }
- /** Live, route-specific read-only dependency preflight; not a fee quote or payment authorization. */
- corridorPreflight(id:string,options?:RequestOptions):Promise<CorridorPreflight>{
-  if(!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id))
-   throw new TypeError("Corridor ID must be a valid UUID");
-  return this.read("/v1/corridors/"+id.toLowerCase()+"/preflight",
-   (value):value is CorridorPreflight=>validCorridorPreflight(value,id),options);
- }
+ /** Public transaction status read from Stellar RPC: the only source for "confirmed". */
  transaction(hash:string,options?:RequestOptions):Promise<TransactionObservation>{
   if(!/^[a-f0-9]{64}$/i.test(hash))
     throw new TypeError("Transaction hash must be exactly 64 hexadecimal characters");
@@ -517,11 +244,9 @@ export class StealthBridgeClient {
 }
 
 /**
- * Browser-safe factory for the same-origin `/api/bridge` proxy.
- *
- * Keeps all upstream credentials and endpoints server-only.
- * Uses Stellar Testnet network configuration and read-only methods with abort support.
- * Financial execution and signing capabilities remain strictly absent.
+ * Browser-safe factory for a same-origin proxy (`basePath`, default `/api/bridge`).
+ * Keeps upstream endpoints server-only. Read-only: this client never signs,
+ * proves or submits anything.
  */
 export function createBrowserBridgeClient(options: BrowserBridgeOptions = {}): StealthBridgeClient {
  const basePath = options.basePath ?? "/api/bridge";

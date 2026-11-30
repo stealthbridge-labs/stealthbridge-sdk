@@ -17,23 +17,19 @@ const packageJson = JSON.parse(
   await readFile(path.join(installedPackageRoot, "package.json"), "utf8")
 );
 assert.equal(packageJson.name, "@stealthbridge/sdk");
-assert.match(packageJson.version, /^0\.3\.0(?:-[0-9A-Za-z.-]+)?$/);
+assert.match(packageJson.version, /^0\.4\.0(?:-[0-9A-Za-z.-]+)?$/);
 assert.equal(packageJson.exports["."].import, "./dist/index.js");
 assert.equal(packageJson.dependencies, undefined);
 
 const sdk = await import(resolvedEntry);
-assert.match(sdk.SDK_VERSION, /^0\.3\.0(?:-[0-9A-Za-z.-]+)?$/);
+assert.match(sdk.SDK_VERSION, /^0\.4\.0(?:-[0-9A-Za-z.-]+)?$/);
 const browserClient = sdk.createBrowserBridgeClient();
 assert.ok(browserClient instanceof sdk.StealthBridgeClient);
-assert.equal(typeof browserClient.capabilities, "function");
 assert.equal(typeof browserClient.network, "function");
-assert.equal(typeof browserClient.corridors, "function");
-assert.equal(typeof browserClient.corridorsPage, "function");
-assert.equal(typeof browserClient.contracts, "function");
-assert.equal(typeof browserClient.observerHead, "function");
+assert.equal(typeof browserClient.featureReadiness, "function");
+assert.equal("corridors" in browserClient, false);
 assert.equal(typeof browserClient.readiness, "function");
 assert.equal(typeof browserClient.health, "function");
-assert.equal(typeof browserClient.corridor, "function");
 assert.equal(typeof browserClient.transaction, "function");
 assert.equal("send" in browserClient, false);
 assert.equal("sign" in browserClient, false);

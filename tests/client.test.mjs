@@ -92,26 +92,17 @@ test("createBrowserBridgeClient rejects malformed base paths", () => {
 });
 
 
-test("capabilities fail closed when upstream advertises unverified money movement", async () => {
-  const flags = {
-    payments_enabled: false,
-    confidential_token_verified: false,
-    private_payments_verified: false,
-    fiat_payouts_enabled: false,
-  };
-  const client = new StealthBridgeClient({
-    apiBaseUrl: "https://api.example",
-    network: "testnet",
-    fetchImpl: async () => new Response(JSON.stringify(flags), {
-      status: 200, headers: { "content-type": "application/json" },
-    }),
-  });
-  assert.deepEqual(await client.capabilities(), flags);
-  for (const key of Object.keys(flags)) {
-    flags[key] = true;
-    await assert.rejects(client.capabilities(), error => error instanceof ApiError && error.status === 502);
-    flags[key] = false;
-  }
+test("readiness fails closed when upstream claims payments are enabled", async () => {
+  const client = new StealthBridgeClient({ apiBaseUrl: "https://api.example", network: "testnet",
+    fetchImpl: async () => new Response(JSON.stringify({ status: "ready", stellar_rpc: "connected", database: "connected", payments: "enabled" }),
+      { status: 200, headers: { "content-type": "application/json" } }) });
+  await assert.rejects(client.readiness(), (e) => e instanceof ApiError && e.status === 502);
+});
+
+test("the removed public payment, corridor and governance reads no longer exist", () => {
+  const client = new StealthBridgeClient({ apiBaseUrl: "https://api.example", network: "testnet" });
+  for (const name of ["capabilities", "corridors", "corridorsPage", "contracts", "governanceSnapshot", "smartAccountKit", "observerActivity"])
+    assert.equal(name in client, false, name);
 });
 
 test("liveNetwork rejects stale and future-dated ledgers without claiming payments work", async () => {

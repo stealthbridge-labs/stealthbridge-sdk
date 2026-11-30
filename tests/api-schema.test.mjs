@@ -17,55 +17,28 @@ test("regeneration is byte-for-byte deterministic and source-pinned",async()=>{
  assert.equal(run("--stdout"),actual);
  assert.equal(run("--stdout"),actual);
  assert.match(run("--check"),/PASS: generated SDK types/);
- assert.match(actual,/Backend source commit: ba0e579084750be1ad7b001f98830a342fa51b5c/);
+ assert.match(actual,/Mirror of stealthbridge-backend api\/openapi.yaml/);
  assert.doesNotMatch(actual,/\bany\b/);
 });
-test("API 0.3 wire models preserve precise Testnet safety literals",async()=>{
+test("wire models keep the Testnet-only and payments-disabled literals",async()=>{
  const actual=await readFile(path.join(root,"src/generated/api-wire.ts"),"utf8");
  assert.match(actual,/network: "testnet";/);
- assert.match(actual,/source: "stealthbridge-contracts\/deployments\/testnet\/manifest.json";/);
- assert.match(actual,/payment_execution_enabled: false;/);
  assert.match(actual,/payments: "disabled";/);
- assert.match(actual,/privacy_rail: "confidential-token" \| "private-payments";/);
- assert.match(actual,/asset_issuer\?: string \| null;/);
+ assert.doesNotMatch(actual,/Corridor|Capabilities|ContractDiscovery|SmartAccountKit/);
 });
-test("generated SDK types are actually consumed by public runtime client interfaces",async()=>{
+test("generated SDK types are consumed by the public client interfaces",async()=>{
  const types=await readFile(path.join(root,"src/types.ts"),"utf8");
- for(const name of ["NetworkStatus","Capabilities","Corridor","CorridorPage","Readiness","LedgerCheckpoint","TransactionObservation"]){
+ for(const name of ["NetworkStatus","Readiness","TransactionObservation"])
   assert.match(types,new RegExp("extends Api"+name+"\\b"));
- }
  const yaml=await readFile(path.join(root,"specs/backend-openapi.v0.3.yaml"),"utf8");
- assert.match(yaml,/^  version: 0\.3\.0$/m);
  assert.equal((yaml.match(/^components:$/gm)||[]).length,1);
 });
-
-test("pinned additive corridor preflight contract is GET-only with denied financial flags",async()=>{
+test("the API spec holds only read-only public routes; no payment or settlement write exists",async()=>{
  const yaml=await readFile(path.join(root,"specs/backend-openapi.v0.3.yaml"),"utf8");
- const preflight=yaml.split("  /v1/corridors/{id}/preflight:\n")[1]?.split("\n  /v1/")[0]??"";
- assert.match(preflight,/^    get:$/m);
- assert.doesNotMatch(preflight,/^    post:$/m);
- assert.match(preflight,/CorridorPreflight/);
- for(const key of ["payment_execution_enabled","fee_quote_available","liquidity_verified",
-  "issuer_verified","privacy_verified","fiat_payouts_enabled"])
-  assert.match(yaml,new RegExp(key+": \\{type: boolean, const: false\\}"));
-});
-
-test("pinned business corridor batch is explicit public GET-only metadata",async()=>{
- const yaml=await readFile(path.join(root,"specs/backend-openapi.v0.3.yaml"),"utf8");
- const route=yaml.split("  /v1/corridors/batch:\n")[1]?.split("\n  /v1/")[0]??"";
- assert.match(route,/^    get:$/m);
- assert.doesNotMatch(route,/^    post:$/m);
- assert.match(route,/CorridorBatch/);
- assert.match(yaml,/source: \{type: string, const: operator-corridor-batch\}/);
-});
-
-test("pinned batch preflight is GET-only and explicitly nonfinancial",async()=>{
- const yaml=await readFile(path.join(root,"specs/backend-openapi.v0.3.yaml"),"utf8");
- const route=yaml.split("  /v1/corridors/batch/preflight:\n")[1]?.split("\n  /v1/")[0]??"";
- assert.match(route,/^    get:$/m);
- assert.doesNotMatch(route,/^    post:$/m);
- assert.match(route,/CorridorBatchPreflight/);
- assert.match(yaml,/source: \{type: string, const: live-batch-metadata-preflight\}/);
+ const paths=[...yaml.matchAll(/^  (\/[^:]*):$/gm)].map(m=>m[1]).sort();
+ assert.deepEqual(paths,["/health","/internal/metrics","/ready","/v1/network","/v1/transactions/{hash}",
+  "/v1/wallet/classic-recipient/{address}","/v1/wallet/recipient/{address}"]);
+ assert.doesNotMatch(yaml,/^    (post|put|patch|delete):$/m);
 });
 
 test("pinned customer recipient projection is GET-only and never exposes code hashes",async()=>{
@@ -74,7 +47,7 @@ test("pinned customer recipient projection is GET-only and never exposes code ha
  assert.match(route,/^    get:$/m);
  assert.doesNotMatch(route,/^    post:$/m);
  assert.match(route,/RecipientPresence/);
- const schema=yaml.split("    RecipientPresence:\n")[1]?.split("\n    CorridorBatch:")[0]??"";
+ const schema=yaml.split("    RecipientPresence:\n")[1]?.split("\n    TransactionObservation:")[0]??"";
  assert.match(schema,/contract_instance_found/);
  assert.doesNotMatch(schema,/executable_wasm_hash/);
 });

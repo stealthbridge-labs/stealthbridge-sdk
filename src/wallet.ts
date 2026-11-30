@@ -152,3 +152,35 @@ export function parseStellarAddress(raw: unknown): ParsedStellarAddress | null {
   }
   return null;
 }
+
+const STRKEY_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+/** Raw 32-byte payload of a canonical G… or C… StrKey (checksum verified). */
+export function strkeyPayload(address: string): { kind: "G" | "C"; bytes: Uint8Array } | null {
+  if (typeof address !== "string" || !/^[GC][A-Z2-7]{55}$/.test(address)) return null;
+  const out: number[] = [];
+  let acc = 0, bits = 0;
+  for (const ch of address) {
+    acc = (acc << 5) | STRKEY_ALPHABET.indexOf(ch);
+    bits += 5;
+    if (bits >= 8) { bits -= 8; out.push((acc >> bits) & 255); acc &= (1 << bits) - 1; }
+  }
+  if (out.length !== 35) return null;
+  const version = address[0] === "G" ? 6 << 3 : 2 << 3;
+  if (out[0] !== version) return null;
+  let crc = 0;
+  for (const b of out.slice(0, 33)) {
+    crc ^= b << 8;
+    for (let i = 0; i < 8; i++) crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+  }
+  if (out[33] !== (crc & 255) || out[34] !== crc >> 8) return null;
+  const bytes = new Uint8Array(out.slice(1, 33));
+  // Canonical form only: re-encoding must give back the same text.
+  const again = address[0] === "C" ? encodeContractAddress(bytes) : encodeStrKey32(6 << 3, bytes);
+  return again === address ? { kind: address[0] as "G" | "C", bytes } : null;
+}
+
+/** Checksummed, canonical C… contract address. */
+export function isContractAddress(value: unknown): value is string {
+  return typeof value === "string" && strkeyPayload(value)?.kind === "C";
+}

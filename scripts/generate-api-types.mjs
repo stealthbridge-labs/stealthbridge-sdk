@@ -12,9 +12,7 @@ import {fileURLToPath} from "node:url";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const schemaPath=path.join(root,"specs/backend-openapi.v0.3.yaml");
 const outputPath=path.join(root,"src/generated/api-wire.ts");
-const PINNED_BACKEND_COMMIT="ba0e579084750be1ad7b001f98830a342fa51b5c";
-const NAMES=["Capabilities","ContractDiscovery","Corridor","CorridorPage",
- "ErrorDetail","ErrorEnvelope","LedgerCheckpoint","NetworkStatus","Readiness","TransactionObservation","SmartAccountKitEntry","SmartAccountKitObservation"];
+const NAMES=["ErrorDetail","ErrorEnvelope","NetworkStatus","Readiness","TransactionObservation"];
 
 function wireType(lines) {
  const description=lines.join(" ");
@@ -67,7 +65,7 @@ function generate(yaml) {
  if(NAMES.some(name=>!chunks.has(name)))throw new Error("Backend removed reviewed schemas");
  const result=[
   "/** AUTO-GENERATED from specs/backend-openapi.v0.3.yaml.",
-  " * Backend source commit: "+PINNED_BACKEND_COMMIT,
+  " * Mirror of stealthbridge-backend api/openapi.yaml (byte-for-byte).",
   " * Run: npm run generate:api-types; edit the pinned schema only after review.",
   " * Types alone are not runtime validators or permission to move money.",
   " */"

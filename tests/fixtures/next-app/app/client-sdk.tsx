@@ -5,7 +5,7 @@ import {
   ApiError,
   StealthBridgeClient,
   createBrowserBridgeClient,
-  type Capabilities
+  type Readiness
 } from "@stealthbridge/sdk";
 
 export function ClientSdkCheck() {
@@ -17,9 +17,9 @@ export function ClientSdkCheck() {
     const controller = new AbortController();
     const client = createBrowserBridgeClient();
     client
-      .capabilities({ signal: controller.signal })
-      .then((caps: Capabilities) => {
-        setResult((prev) => `${prev}:caps-ok:${caps.payments_enabled}`);
+      .readiness({ signal: controller.signal })
+      .then((ready: Readiness) => {
+        setResult((prev) => `${prev}:ready-ok:${ready.payments}`);
       })
       .catch(() => {
         // Expected offline in Next.js fixture build

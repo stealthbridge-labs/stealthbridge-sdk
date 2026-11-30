@@ -5,12 +5,7 @@ import {
  canonicalMuxedAccountAddress,
  canonicalMuxedContractAddress,
  parseStellarAddress,
- isContractStrKey,
- classifyPublicStellarAddress,
- preparePrivateTransfer,
- validCustomerDraft,
- canonicalPrivateReviewDraft,
- parseBusinessBatchCsv,
+ isContractAddress,
  validRecipientPresence,
  currentRecipientContract,
  validClassicRecipientPresence,
@@ -86,51 +81,8 @@ test("rejects corrupted checksums, wrong lengths, wrong prefixes and non-zero Ba
  // Classic and raw-contract helpers remain strictly scoped to G and C.
  assert.equal(canonicalStellarAccountAddress(M), null);
  assert.equal(canonicalStellarAccountAddress(W), null);
- assert.equal(isContractStrKey(W), false);
- assert.equal(isContractStrKey(M), false);
-});
-
-test("classifies M and W recipients for private transfer, encrypted vault, review and CSV batch", () => {
- assert.deepEqual(classifyPublicStellarAddress(M), {
-  address: M, kind: "muxed-classic", ownershipVerified: false, smartWalletCodeVerified: false
- });
- assert.deepEqual(classifyPublicStellarAddress(W), {
-  address: W, kind: "muxed-contract-candidate", ownershipVerified: false, smartWalletCodeVerified: false
- });
-
- for (const recipient of [M, W]) {
-  const prep = preparePrivateTransfer({
-   sender: G, recipient, amount: "25.00", rail: "confidential-token", backendTestnetFresh: true
-  });
-  assert.equal(prep.validLocalDraft, true, recipient);
-  assert.equal(prep.submissionAvailable, false);
-  assert.equal(validCustomerDraft({
-   kind: "personal", corridor_id: "a12ef783-d60b-4427-aa62-d2562acd4cef",
-   recipient, amount: "10.5", reference: ""
-  }), true, recipient);
-  assert.ok(canonicalPrivateReviewDraft({
-   corridorId: "a12ef783-d60b-4427-aa62-d2562acd4cef",
-   originCountry: "NG", destinationCountry: "GB",
-   assetCode: "USDC", assetIssuer: M_ALT_BASE,
-   privacyRail: "confidential-token",
-   sender: M_ALT_BASE, recipient, amount: "10.5", reference: "INV_P30"
-  }).includes("recipient:" + recipient + "\n"));
- }
-
- // Sender must remain a classic G-address (M/W cannot be Freighter SEP-53/classic sender).
- assert.equal(preparePrivateTransfer({
-  sender: M, recipient: W, amount: "10", rail: "private-payments", backendTestnetFresh: true
- }).validLocalDraft, false);
-
- // Business CSV accepts canonical G, C, M and W recipients, still rejecting non-canonical padding bit or whitespace.
- const csv = [
-  "corridor_id,recipient,amount,reference",
-  `11111111-2222-4333-8444-555555555555,${M},12.50,INV-M1`,
-  `11111111-2222-4333-8444-555555555555,${W},15.00,INV-W1`
- ].join("\n");
- const batch = parseBusinessBatchCsv(csv);
- assert.equal(batch.rows.length, 2);
- assert.throws(() => parseBusinessBatchCsv(csv.replace(W, W_BAD_PADDING_BIT)), TypeError);
+ assert.equal(isContractAddress(W), false);
+ assert.equal(isContractAddress(M), false);
 });
 
 test("presence lookups resolve underlying G/C base addresses without inflating smart-account or mux trust", async () => {

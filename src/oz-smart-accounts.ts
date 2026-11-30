@@ -12,8 +12,7 @@
  *
  * Dependency-free: Web Crypto only.
  */
-import { strkeyPayload } from "./smart-account-payments.js";
-import { encodeContractAddress } from "./wallet.js";
+import { encodeContractAddress, strkeyPayload } from "./wallet.js";
 
 export const OZ_SMART_ACCOUNTS_TESTNET = Object.freeze({
   network: "testnet",

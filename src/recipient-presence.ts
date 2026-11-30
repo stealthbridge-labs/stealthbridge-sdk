@@ -1,5 +1,4 @@
-import {isContractStrKey} from "./observer-activity.js";
-import {canonicalMuxedContractAddress} from "./wallet.js";
+import {canonicalMuxedContractAddress,isContractAddress as isContractStrKey} from "./wallet.js";
 /** A live public contract record (direct C... or CAP-84 W... underlying contract).
  * Not proof of ownership, signer, asset acceptance, or mux ID routing. */
 export interface RecipientPresence{
