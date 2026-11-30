@@ -12,6 +12,7 @@ import {validClassicRecipientPresence,type ClassicRecipientPresence} from "./cla
 import {canonicalMuxedAccountAddress,canonicalMuxedContractAddress,canonicalStellarAccountAddress} from "./wallet.js";
 import {validObserverSchema,type ObserverSchema} from "./observer-schema.js";
 import {validDependencyDiagnostics,type DependencyDiagnostics} from "./dependency-diagnostics.js";
+import {validFeatureReadiness,type FeatureReadiness} from "./feature-readiness.js";
 import {validCorridorPreflight,type CorridorPreflight} from "./corridor-preflight.js";
 import {assertBusinessRouteIds,validCorridorBatch,type CorridorBatch} from "./business-batch.js";
 import {validCorridorBatchPreflight,type CorridorBatchPreflight} from "./business-batch-preflight.js";
@@ -340,6 +341,11 @@ export class StealthBridgeClient {
  dependencyDiagnostics(options?:RequestOptions):Promise<DependencyDiagnostics>{
   return this.read("/v1/diagnostics",
    (v):v is DependencyDiagnostics=>validDependencyDiagnostics(v,Math.floor(Date.now()/1000)),options);
+ }
+ /** Which optional features this deployment can actually run, from schema and configuration evidence. */
+ featureReadiness(options?:RequestOptions):Promise<FeatureReadiness>{
+  return this.read("/v1/diagnostics/features",
+   (v):v is FeatureReadiness=>validFeatureReadiness(v,Math.floor(Date.now()/1000)),options);
  }
  /** Read-only SQLx schema diagnostic; never evidence of a running worker. */
  observerSchema(options?:RequestOptions):Promise<ObserverSchema>{

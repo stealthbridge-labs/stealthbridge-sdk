@@ -106,6 +106,8 @@ export type {TeamInviteRecord,TeamInvitationDirectory,TeamInviteAction} from "./
 
 export {validDependencyDiagnostics} from "./dependency-diagnostics.js";
 export type {DependencyDiagnostics} from "./dependency-diagnostics.js";
+export {validFeatureReadiness} from "./feature-readiness.js";
+export type {FeatureReadiness,SchemaFeatureState,FlaggedFeatureState} from "./feature-readiness.js";
 
 export {validCorridorPreflight} from "./corridor-preflight.js";
 export type {CorridorPreflight} from "./corridor-preflight.js";
@@ -144,6 +146,8 @@ export type {DeployRequest as SmartAccountDeployRequest,DeploymentDirectory as S
 export {TESTNET_CONTRACTS,TESTNET_NETWORK_PASSPHRASE} from "./testnet.js";
 export {validPreparedPayment,validPaymentDirectory,verifyPreparedPayment,sacContractId,strkeyPayload,base64urlBytes} from "./smart-account-payments.js";
 export type {PreparedPayment,PaymentRecord,PaymentDirectory,PaymentAssertion,PaymentStatus,ExpectedPayment} from "./smart-account-payments.js";
+export {validIdempotencyKey,newIdempotencyKey,prepareRequest,validPaymentReplay,PAYMENT_ERROR_CODES,isPaymentErrorCode} from "./payment-requests.js";
+export type {PrepareRequest,PaymentReplay,PaymentErrorCode} from "./payment-requests.js";
 export {OZ_SMART_ACCOUNTS_TESTNET,passkeyKeyData,passkeyDeploySalt,walletAddressFromSalt,predictPasskeyWallet,validRelaySubmission,validRelayResponse} from "./oz-smart-accounts.js";
 export type {RelaySubmission,RelayResponse} from "./oz-smart-accounts.js";
 export {encodeContractAddress} from "./wallet.js";

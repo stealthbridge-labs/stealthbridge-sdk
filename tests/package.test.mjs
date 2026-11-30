@@ -47,6 +47,8 @@ const expectedPackageFiles = [
   "dist/dependency-diagnostics.js",
   "dist/developer-readiness.d.ts",
   "dist/developer-readiness.js",
+  "dist/feature-readiness.d.ts",
+  "dist/feature-readiness.js",
   "dist/generated/api-wire.d.ts",
   "dist/generated/api-wire.js",
   "dist/governance-administrator.d.ts",
@@ -77,6 +79,8 @@ const expectedPackageFiles = [
   "dist/oz-smart-accounts.js",
   "dist/payment-instructions.d.ts",
   "dist/payment-instructions.js",
+  "dist/payment-requests.d.ts",
+  "dist/payment-requests.js",
   "dist/platform-fees.d.ts",
   "dist/platform-fees.js",
   "dist/platform.d.ts",
@@ -134,7 +138,8 @@ const budgets = {
   // Measured 82,108 B after adding the dependency-free passkey payment verifier (v0.3.0).
   // Measured 86,084 B after re-pinning privacy rails to the canonical v2 lock (longer, accurate blockers).
   // Measured 89,685 B after adding the typed two-rail privacy module (privacy-rails-v2).
-  packedBytes: 91_000,
+  // Measured 93,412 B after adding feature-readiness and payment-requests (idempotency, replay, error codes).
+  packedBytes: 95_000,
   // Reviewed observation-health .js and .d.ts add 2,841 bytes over v0.2.
   // Additional typed platform capability validators remain dependency-free.
   // Preserve a bounded size budget with reviewed headroom.
@@ -160,7 +165,8 @@ const budgets = {
   // Measured 328,703 B after adding the dependency-free OpenZeppelin smart-account
   // module (verified Testnet artifacts, wallet-address derivation, relay validators).
   // Measured 339,303 B after adding the typed two-rail privacy module (privacy-rails-v2).
-  unpackedBytes: 344_000,
+  // Measured 350,394 B after adding feature-readiness and payment-requests modules.
+  unpackedBytes: 355_000,
   // Reviewed 22,718-byte full bundle after restoring read-only governance and platform clients.
   // Allow bounded headroom, not a blanket removal of browser-size limits.
   // 25,755 measured after adding strictly validated, dependency-free governance snapshot.

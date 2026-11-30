@@ -2,6 +2,22 @@
 
 Notable user-visible SDK changes are recorded here. Versions follow [Semantic Versioning](https://semver.org/) once release publication is authorized.
 
+## Unreleased
+
+Not published. Publishing to npm needs owner approval.
+
+### Added
+
+- `validFeatureReadiness` and `StealthBridgeClient.featureReadiness()`: strict reader for the backend's
+  `GET /v1/diagnostics/features`. It reports per feature whether this deployment can actually run it: the payment
+  lifecycle (idempotency and outbox) and saved recipients, from schema evidence. `private_payments` accepts only
+  `"unavailable"`.
+- `validIdempotencyKey`, `newIdempotencyKey`, `prepareRequest`: build passkey-payment prepare bodies with a
+  client-chosen idempotency key, matching the backend's 16-64 URL-safe character rule.
+- `validPaymentReplay`: validate the HTTP 200 `replayed: true` response for a repeated key. Only a `prepared` replay
+  carries signing material; a `confirmed` replay must name its transaction and ledger.
+- `PAYMENT_ERROR_CODES`, `isPaymentErrorCode`: the backend's stable, append-only payment error codes.
+
 ## 0.3.0 (2026-11-24)
 
 First release intended for public npm publication.
