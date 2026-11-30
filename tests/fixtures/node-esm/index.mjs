@@ -169,6 +169,7 @@ assert.deepEqual(Object.keys(await import("@stealthbridge/sdk")).sort(), [
   "prepareRequest",
   "publicEvidenceReceipt",
   "quotePlatformFee",
+  "railEnabled",
   "readAccountDirectory",
   "readBusinessReviewStatus",
   "readCustomerProfile",

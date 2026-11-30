@@ -9,12 +9,20 @@
  * lifecycles and fail differently. Draft encryption and public Stellar
  * transfers are not privacy rails at all.
  *
- * Both rails are NO_GO. `assertRailEnabled` refuses to proceed while the lock
- * says so; a caller cannot opt out.
+ * Release status is per network (workspace CLAUDE.md §3): NO_GO means no
+ * mainnet and no real value, never "no Testnet". The Personal rail runs on
+ * Testnet with test assets; mainnet stays refused for both rails until the lock
+ * records GO. The Business rail is not built yet, so it is refused everywhere.
  */
 
 export type PrivacyRailId = "personal-shielded-pool" | "business-confidential-token";
 export type Visibility = "public" | "hidden" | "auditor-only" | "operator-visible";
+export type RailNetwork = "testnet" | "mainnet";
+/** Per-network release state, mirrored from the canonical lock's `release` field. */
+export interface RailRelease {
+  readonly testnet: "enabled-test-assets" | "not-built";
+  readonly mainnet: "GO" | "NO_GO";
+}
 
 /** What a passive observer of the ledger (and of an indexer) can see, per field. */
 export interface DisclosureModel {
@@ -53,7 +61,8 @@ export const PERSONAL_SHIELDED_POOL = Object.freeze({
     depositSubInvocation: "SAC.transfer(sender -> pool, ext_amount)",
     contexts: 2,
   }),
-  verdict: "NO_GO" as "GO" | "NO_GO",
+  release: Object.freeze<RailRelease>({ testnet: "enabled-test-assets", mainnet: "NO_GO" }),
+  /** Blockers for mainnet and real value. None of them blocks Testnet with test assets. */
   blockers: Object.freeze([
     "Single-party (setup=local) Groth16 trusted setup for every circuit.",
     "Upstream code unaudited; pools, admin and association sets operated by a third party.",
@@ -63,8 +72,8 @@ export const PERSONAL_SHIELDED_POOL = Object.freeze({
   disclosure: Object.freeze<DisclosureModel[]>([
     { operation: "deposit", fields: { depositor: "public", amount: "public", time: "public", feePayer: "public", pool: "public", noteOwner: "hidden" },
       notes: ["A deposit is a public token transfer into the pool; privacy starts inside the pool."] },
-    { operation: "shielded-transfer", fields: { sender: "hidden", recipient: "hidden", amount: "hidden", time: "public", feePayer: "public", transactionPresence: "public", pool: "public" },
-      notes: ["Nullifiers, commitments and encrypted outputs are public but unlinkable without keys.", "View-key pools (traceable/viewOnly) let the view-key authority see more."] },
+    { operation: "shielded-transfer", fields: { sender: "public", recipient: "hidden", amount: "hidden", time: "public", feePayer: "public", transactionPresence: "public", pool: "public" },
+      notes: ["Nullifiers, commitments and encrypted outputs are public but unlinkable without keys.", "The submitting account is the pool's public sender: anyone can see that this address made a private payment, not to whom or how much.", "View-key pools (traceable/viewOnly) let the view-key authority see more."] },
     { operation: "withdrawal", fields: { recipient: "public", amount: "public", time: "public", feePayer: "public", noteOrigin: "hidden" },
       notes: ["Timing and amount correlation with earlier deposits can still link users in a small anonymity set."] },
   ]),
@@ -74,12 +83,12 @@ export const BUSINESS_CONFIDENTIAL_TOKEN = Object.freeze({
   rail: "business-confidential-token" as const,
   network: "testnet" as const,
   upstream: "OpenZeppelin/stellar-contracts",
-  release: "v0.8.0 (ddc327eb92d63709436da3a8455f641c2d5476c5)",
+  upstreamRelease: "v0.8.0 (ddc327eb92d63709436da3a8455f641c2d5476c5)",
   proofSystem: "UltraHonk; Pedersen commitments on Grumpkin",
   trustedSetup: "none (universal SRS)" as const,
   deployments: Object.freeze([] as string[]),
   clientSdk: "none official (specification and conformance vectors only)",
-  verdict: "NO_GO" as "GO" | "NO_GO",
+  release: Object.freeze<RailRelease>({ testnet: "not-built", mainnet: "NO_GO" }),
   blockers: Object.freeze([
     "No reviewed client implementation.",
     "No Testnet deployment to integrate against.",
@@ -100,19 +109,32 @@ export type PersonalOperationState =
 
 export class PrivacyRailUnavailableError extends Error {
   readonly rail: PrivacyRailId;
+  readonly network: RailNetwork;
   readonly blockers: readonly string[];
-  constructor(rail: PrivacyRailId, blockers: readonly string[]) {
-    super(`${rail} is NO_GO: ${blockers[0] ?? "release gates not met"}`);
+  constructor(rail: PrivacyRailId, network: RailNetwork, blockers: readonly string[]) {
+    const reason = network === "mainnet" ? "mainnet is NO_GO" : "not built for Testnet yet";
+    super(`${rail}: ${reason}${blockers[0] ? ` (${blockers[0]})` : ""}`);
     this.name = "PrivacyRailUnavailableError";
     this.rail = rail;
+    this.network = network;
     this.blockers = blockers;
   }
 }
 
-/** Throws while the canonical lock marks the rail NO_GO. There is no override. */
-export function assertRailEnabled(rail: PrivacyRailId): void {
-  const spec = rail === "personal-shielded-pool" ? PERSONAL_SHIELDED_POOL : BUSINESS_CONFIDENTIAL_TOKEN;
-  if (spec.verdict !== "GO") throw new PrivacyRailUnavailableError(rail, spec.blockers);
+function spec(rail: PrivacyRailId) {
+  return rail === "personal-shielded-pool" ? PERSONAL_SHIELDED_POOL : BUSINESS_CONFIDENTIAL_TOKEN;
+}
+
+/** Whether a rail may run on a network. Mainnet needs an explicit GO in the lock; there is no override. */
+export function railEnabled(rail: PrivacyRailId, network: RailNetwork): boolean {
+  const release = spec(rail).release;
+  return network === "testnet" ? release.testnet === "enabled-test-assets" : release.mainnet === "GO";
+}
+
+/** Throws unless the rail may run on this network. */
+export function assertRailEnabled(rail: PrivacyRailId, network: RailNetwork): void {
+  if (network !== "testnet" && network !== "mainnet") throw new TypeError("network must be testnet or mainnet");
+  if (!railEnabled(rail, network)) throw new PrivacyRailUnavailableError(rail, network, spec(rail).blockers);
 }
 
 export function personalPool(id: string): PersonalPool | null {
@@ -120,6 +142,5 @@ export function personalPool(id: string): PersonalPool | null {
 }
 
 export function disclosureFor(rail: PrivacyRailId, operation: string): DisclosureModel | null {
-  const spec = rail === "personal-shielded-pool" ? PERSONAL_SHIELDED_POOL : BUSINESS_CONFIDENTIAL_TOKEN;
-  return spec.disclosure.find((d) => d.operation === operation) ?? null;
+  return spec(rail).disclosure.find((d) => d.operation === operation) ?? null;
 }
