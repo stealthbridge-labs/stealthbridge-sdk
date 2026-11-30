@@ -2,21 +2,21 @@
 
 Notable user-visible SDK changes are recorded here. Versions follow [Semantic Versioning](https://semver.org/) once release publication is authorized.
 
-## Unreleased
+## 0.4.0-next.0 (unreleased)
 
-Not published. Publishing to npm needs owner approval.
+Not published; the owner publishes prereleases under the `next` dist-tag. Breaking: the SDK now serves the confidential payment flow only (workspace CLAUDE.md, 2026-11-30 reset).
 
-### Added
+### Changed
 
-- `validFeatureReadiness` and `StealthBridgeClient.featureReadiness()`: strict reader for the backend's
-  `GET /v1/diagnostics/features`. It reports per feature whether this deployment can actually run it: the payment
-  lifecycle (idempotency and outbox), saved recipients and maker-checker business payments, from schema evidence. `private_payments` accepts only
-  `"unavailable"`.
-- `validIdempotencyKey`, `newIdempotencyKey`, `prepareRequest`: build passkey-payment prepare bodies with a
-  client-chosen idempotency key, matching the backend's 16-64 URL-safe character rule.
-- `validPaymentReplay`: validate the HTTP 200 `replayed: true` response for a repeated key. Only a `prepared` replay
-  carries signing material; a `confirmed` replay must name its transaction and ledger.
-- `PAYMENT_ERROR_CODES`, `isPaymentErrorCode`: the backend's stable, append-only payment error codes.
+- `assertRailEnabled(rail, network)` takes the network. The Personal shielded-pool rail is allowed on Testnet and refused on mainnet; the Business rail is refused on both (not built). `railEnabled` reports the same without throwing. `PERSONAL_SHIELDED_POOL.release` / `BUSINESS_CONFIDENTIAL_TOKEN.release` replace `verdict`.
+- The shielded-transfer disclosure model marks the sender public: in Phase 1 the connected wallet submits the pool transaction.
+- `validFeatureReadiness` reads schema 2: `account_beneficiaries`, `relay`, `private_payments` (`"testnet"` or `"unavailable"`).
+- Readiness accepts `database: "schema-behind"` (always degraded).
+- `strkeyPayload` and `isContractAddress` moved to the StrKey helpers.
+
+### Removed
+
+Custom smart accounts and public payments (`smart-accounts`, `smart-account-payments`, `smart-account-kit`, `payment-requests`, `TESTNET_CONTRACTS`), corridors and batch planning, settlement and settlement lifecycle, platform fees and catalogues, governance, observer, contract-observation and upgrade readers, encrypted drafts, payment instructions, private review commitments, the v1 privacy-rail evaluator, `preparePrivateTransfer`, and the client methods `capabilities`, `corridors*`, `corridor*`, `contracts`, `governance*`, `observer*`, `smartAccountKit`, `contractObservation`, `platformModules`.
 
 ## 0.3.0 (2026-11-24)
 
