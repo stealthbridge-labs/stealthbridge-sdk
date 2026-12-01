@@ -30,6 +30,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./private": {
+      "types": "./dist/private/index.d.ts",
+      "import": "./dist/private/index.js",
+      "default": "./dist/private/index.js"
     }
   },
   "sideEffects": false,

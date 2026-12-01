@@ -43,6 +43,12 @@ const expectedPackageFiles = [
   "dist/oz-smart-accounts.js",
   "dist/privacy-rails-v2.d.ts",
   "dist/privacy-rails-v2.js",
+  "dist/private/errors.d.ts",
+  "dist/private/errors.js",
+  "dist/private/index.d.ts",
+  "dist/private/index.js",
+  "dist/private/types.d.ts",
+  "dist/private/types.js",
   "dist/recipient-presence.d.ts",
   "dist/recipient-presence.js",
   "dist/team-invites.d.ts",
@@ -233,6 +239,11 @@ describe("published package contract", { concurrency: false }, () => {
         types: "./dist/index.d.ts",
         import: "./dist/index.js",
         default: "./dist/index.js"
+      },
+      "./private": {
+        types: "./dist/private/index.d.ts",
+        import: "./dist/private/index.js",
+        default: "./dist/private/index.js"
       }
     });
     assert.equal(packageJson.type, "module");
