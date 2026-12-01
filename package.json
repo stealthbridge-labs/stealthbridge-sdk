@@ -1,7 +1,7 @@
 {
   "name": "@stealthbridge/sdk",
   "version": "0.4.0-next.0",
-  "description": "Typed, validated TypeScript client for StealthBridge: Stellar Testnet payment routes, passkey smart accounts and settlement lifecycle contracts",
+  "description": "TypeScript SDK for private cross-border stablecoin payments on Stellar (StealthBridge): privacy rails, typed API clients, wallet and shielded-payment helpers",
   "keywords": [
     "stellar",
     "soroban",
@@ -38,7 +38,8 @@
   ],
   "publishConfig": {
     "access": "public",
-    "provenance": false
+    "provenance": true,
+    "tag": "next"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

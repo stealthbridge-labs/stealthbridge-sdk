@@ -1,11 +1,11 @@
-name: Publish to npm
-# Publishes @stealthbridge/sdk when a vX.Y.Z tag matching package.json is
-# pushed. Runs the full verification suite first and publishes with npm
-# provenance (OIDC). Requires the NPM_TOKEN secret in the protected
-# `npm-release` environment.
+name: Publish prerelease to npm
+# Pushing a tag sdk-v<version> publishes @stealthbridge/sdk@<version> to the
+# `next` dist-tag with provenance, through npm trusted publishing (OIDC; no
+# token). Only -next.N prereleases are allowed; a stable or `latest` release
+# needs the owner and is refused here.
 on:
   push:
-    tags: ["v*.*.*"]
+    tags: ["sdk-v*"]
 permissions:
   contents: read
   id-token: write
@@ -22,26 +22,26 @@ jobs:
         with:
           node-version: "22"
           registry-url: "https://registry.npmjs.org"
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            tests/fixtures/next-app/package-lock.json
+      - name: Trusted publishing needs npm 11.5.1 or later
+        run: npm install -g npm@11.6.2 && npm --version
+      - name: Tag, version and channel must agree
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          test "${GITHUB_REF_NAME}" = "sdk-v${VERSION}" || { echo "tag ${GITHUB_REF_NAME} != sdk-v${VERSION}"; exit 1; }
+          echo "${VERSION}" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+-next\.[0-9]+$' || { echo "only -next.N prereleases publish from CI"; exit 1; }
       - run: npm ci --no-audit --no-fund
-      - name: Tag must equal package.json version
-        run: npm run check:version
       - run: npm run verify
+      - name: SDK_VERSION matches package.json
+        run: node --input-type=module -e 'import {SDK_VERSION} from "./dist/index.js"; import {readFileSync} from "node:fs"; const v=JSON.parse(readFileSync("package.json","utf8")).version; if(SDK_VERSION!==v){console.error(SDK_VERSION,"!=",v);process.exit(1)}'
       - name: Skip if this version is already on npm
         id: published
         run: |
           VERSION=$(node -p "require('./package.json').version")
           if npm view "@stealthbridge/sdk@${VERSION}" version >/dev/null 2>&1; then
             echo "already=true" >> "$GITHUB_OUTPUT"
-            echo "@stealthbridge/sdk@${VERSION} is already published; nothing to do."
           else
             echo "already=false" >> "$GITHUB_OUTPUT"
           fi
-      - name: Publish with provenance
+      - name: Publish to the next dist-tag with provenance
         if: steps.published.outputs.already == 'false'
-        run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --tag next --provenance --access public
