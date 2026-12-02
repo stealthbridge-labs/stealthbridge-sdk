@@ -6,8 +6,12 @@
  * Testnet only. Shielded keys, notes, witnesses and proofs stay on the device.
  */
 
-/** Stablecoins supported on Stellar. One SPP pool per asset. */
-export type PrivateAsset = "EURC" | "USDC";
+/**
+ * Assets with a shielded pool. One SPP pool per asset. EURC and USDC are the
+ * product; XLM exists for Testnet development (upstream's XLM pool and the
+ * local quickstart deployment).
+ */
+export type PrivateAsset = "EURC" | "USDC" | "XLM";
 
 /** Decimal string with up to 7 places, e.g. "12.5". Never a float. */
 export type DecimalAmount = string;
@@ -64,25 +68,27 @@ export interface ShieldedAddress {
 }
 
 export interface Balances {
-  public: Array<{ asset: PrivateAsset | "XLM"; amount: DecimalAmount }>;
+  public: Array<{ asset: PrivateAsset; amount: DecimalAmount }>;
   /** From notes this device has synced; `syncedThroughLedger` says how fresh. */
   private: Array<{ asset: PrivateAsset; amount: DecimalAmount }>;
   syncedThroughLedger: number | null;
 }
 
-export type PaymentKind = "shield" | "private-send" | "private-receive" | "withdraw";
+export type PaymentKind = "shield" | "private-send" | "private-receive" | "withdraw" | "register";
 
 /** What a receipt row reveals and to whom. */
 export type Visibility = "private" | "public";
 
 export interface Receipt {
-  id: string; // tx hash
+  id: string; // tx hash, or `note:<id>` for a payment found by scanning
   kind: PaymentKind;
+  /** XLM only for `register`, whose fee is paid in XLM. */
   asset: PrivateAsset;
   amount: DecimalAmount;
   /** Only ever set from a confirmed ledger. */
   confirmedAt: string; // ISO time
   ledger: number;
+  /** Empty for `private-receive`: scanning finds the note, not the transaction that made it. */
   txHash: string;
   counterparty?: string; // shielded address or G…, known to this device only
   rows: Array<{ label: string; value: string; visibility: Visibility }>;

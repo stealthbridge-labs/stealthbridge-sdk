@@ -18,6 +18,6 @@ A dependency-free TypeScript ESM package (`src/`, built to `dist/`), tested in N
 ## Phase 1 additions
 
 - **Signer interface** (`signTransaction`, `signAuthEntry`, `signMessage`) over Stellar Wallets Kit with every module, plus a capability check: SEP-53 `signMessage` derives shielded keys the upstream way; wallets without it get a device-held key with an encrypted backup.
-- **`@stealthbridge/sdk/private`**: a browser entry wrapping the pinned upstream client `stellar-private-payments@0.4.0` (integrity-checked): shield, send, scan, withdraw, typed refusal errors and proof progress events. Same code path for the app and for fintechs.
+- **`@stealthbridge/sdk/private`**: a browser entry wrapping the pinned upstream client `stellar-private-payments@0.5.0` (optional peer dependency, integrity and SLSA provenance recorded in the contracts lock): wallets through Stellar Wallets Kit 2.8.0, shielded keys from a SEP-53 signature or a device-held key, shield, send, scan, withdraw, receipts, encrypted key backup, typed errors and proof progress events. Same code path for the app and for fintechs.
 
 Proving, keys and notes live on the device. The backend is only for accounts, organisations, recipient checks, transaction status and the event archive.

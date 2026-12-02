@@ -87,6 +87,11 @@ function encodeStrKey32(version: number, payload32: Uint8Array): string {
   return out;
 }
 
+/** G… account StrKey for a 32-byte Ed25519 public key. */
+export function encodeAccountAddress(publicKey32: Uint8Array): string | null {
+  return publicKey32.length === 32 ? encodeStrKey32(VERSION_G, publicKey32) : null;
+}
+
 /** C… contract StrKey for a 32-byte contract id. */
 export function encodeContractAddress(id32: Uint8Array): string | null {
   return id32.length === 32 ? encodeStrKey32(2 << 3, id32) : null;

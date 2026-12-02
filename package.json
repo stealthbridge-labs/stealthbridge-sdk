@@ -1,7 +1,7 @@
 {
   "name": "@stealthbridge/sdk",
   "version": "0.4.0-next.0",
-  "description": "TypeScript SDK for private cross-border stablecoin payments on Stellar (StealthBridge): privacy rails, typed API clients, wallet and shielded-payment helpers",
+  "description": "TypeScript SDK for StealthBridge on Stellar: wallet integration, client-side private-payment flows and typed API clients for app and fintech integrations.",
   "keywords": [
     "stellar",
     "soroban",
@@ -20,7 +20,7 @@
     "type": "git",
     "url": "git+https://github.com/stealthbridge-labs/stealthbridge-sdk.git"
   },
-  "license": "MIT",
+  "license": "Apache-2.0",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -59,5 +59,17 @@
   "devDependencies": {
     "esbuild": "0.28.2",
     "typescript": "^7.0.0"
+  },
+  "peerDependencies": {
+    "@creit-tech/stellar-wallets-kit": "2.8.0",
+    "stellar-private-payments": "0.5.0"
+  },
+  "peerDependenciesMeta": {
+    "@creit-tech/stellar-wallets-kit": {
+      "optional": true
+    },
+    "stellar-private-payments": {
+      "optional": true
+    }
   }
 }

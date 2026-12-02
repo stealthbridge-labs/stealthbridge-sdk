@@ -1,2 +1,11 @@
 export type * from "./types.js";
 export { PrivateError, isPrivateError } from "./errors.js";
+export { createPrivateClient } from "./client.js";
+export type { PrivateClientConfig, DeploymentConfig } from "./client.js";
+export { WALLETS } from "./wallets.js";
+export type { WalletKitOptions } from "./wallets.js";
+export { keyDerivationMessage, verifySep53 } from "./sep53.js";
+export { MemoryKeyStore, IndexedDbKeyStore } from "./keystore.js";
+export type { KeyStore } from "./keystore.js";
+export { formatShieldedAddress, parseRecipient } from "./address.js";
+export { UPSTREAM_VERSION } from "./upstream.js";

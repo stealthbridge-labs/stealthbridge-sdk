@@ -11,7 +11,7 @@
 ![TypeScript ESM](https://img.shields.io/badge/TypeScript-ESM-0f1c24)
 ![Runtime dependencies: 0](https://img.shields.io/badge/runtime%20dependencies-0-0d7867)
 ![Network: Stellar Testnet](https://img.shields.io/badge/network-Stellar%20Testnet-0d7867)
-![License: MIT](https://img.shields.io/badge/license-MIT-0f1c24)
+![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-0f1c24)
 
 </div>
 
@@ -38,7 +38,7 @@
 
 ## What this is
 
-StealthBridge is open-source financial infrastructure on Stellar for private cross-border stablecoin payments. Individuals and businesses send USDC and EURC without exposing who paid whom or how much on the public ledger, using zero-knowledge proofs and passkey smart accounts. Developers and fintechs integrate the same payments through this SDK.
+StealthBridge is open-source financial infrastructure on Stellar being built for privacy-preserving cross-border stablecoin payments for individuals, businesses and fintech providers. This SDK is the shared TypeScript integration layer for Stellar wallet signing, client-side shielded-payment operations and typed StealthBridge API access. Its capabilities are limited to the current package implementation and the release/network gates; the complete financial journey must not be inferred from a type or exported method alone.
 
 The SDK owns everything that must happen on the user's device:
 - **Wallet signing:** one signer interface over any Stellar wallet.
@@ -109,7 +109,7 @@ Two rails, typed separately because they hide different things. Values mirror th
 
 | Export | What it is |
 | --- | --- |
-| `PERSONAL_SHIELDED_POOL` | Stellar Private Payments at `25f64658`: pinned Testnet pools (XLM and EURC, with and without a global view key), token contracts, WASM hashes, authorisation tree for smart accounts, `release: { testnet: "enabled-test-assets", mainnet: "NO_GO" }`, blockers, disclosure model |
+| `PERSONAL_SHIELDED_POOL` | Stellar Private Payments at `95f1e45` (cli-v0.5.0): pinned Testnet pools (XLM and EURC, with and without a global view key), token contracts, WASM hashes, authorisation tree for smart accounts, `release: { testnet: "enabled-test-assets", mainnet: "NO_GO" }`, blockers, disclosure model |
 | `BUSINESS_CONFIDENTIAL_TOKEN` | OpenZeppelin Confidential Token v0.8.0: `release: { testnet: "not-built", mainnet: "NO_GO" }` |
 | `railEnabled(rail, network)` | `true` only if the lock allows that rail on that network |
 | `assertRailEnabled(rail, network)` | Throws `PrivacyRailUnavailableError` otherwise; there is no override, and the network is required |
@@ -212,7 +212,7 @@ Backend error codes are stable and append-only.
 - **Capability check at connect time:**
   - Wallets that support SEP-53 `signMessage` derive shielded keys the upstream way. The same account derives the same keys in any compliant wallet, tested with fixed vectors.
   - Wallets that don't get a device-held key with an encrypted backup, and the user is told what works with their wallet.
-- **`@stealthbridge/sdk/private`**: a browser entry around the pinned `stellar-private-payments@0.4.0` client (integrity-checked).
+- **`@stealthbridge/sdk/private`**: a browser entry around the pinned `stellar-private-payments@0.5.0` client (optional peer dependency, with `@creit-tech/stellar-wallets-kit@2.8.0` from JSR: add `@jsr:registry=https://npm.jsr.io` to `.npmrc`).
   - `shield`, `send`, `scan`, `withdraw`;
   - typed refusals (`DEPOSIT_BELOW_MINIMUM`, `INSUFFICIENT_BALANCE`, `TRUSTLINE_MISSING`, …);
   - proof-progress events.
@@ -253,6 +253,6 @@ Layout: `src/` (modules listed in [ARCHITECTURE.md](ARCHITECTURE.md)), `tests/` 
 - [CONTRIBUTING.md](CONTRIBUTING.md): checks and rules.
 - [SECURITY.md](SECURITY.md): report vulnerabilities privately through GitHub security advisories.
 - [Code of Conduct](CODE_OF_CONDUCT.md).
-- MIT [license](LICENSE).
+- [Apache-2.0 license](LICENSE).
 
 Related: [Frontend](https://github.com/stealthbridge-labs/stealthbridge-frontend) · [Backend](https://github.com/stealthbridge-labs/stealthbridge-backend) · [Contracts](https://github.com/stealthbridge-labs/stealthbridge-contracts) · [Organisation](https://github.com/stealthbridge-labs)

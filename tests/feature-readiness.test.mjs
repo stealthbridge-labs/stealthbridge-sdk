@@ -15,10 +15,16 @@ test("mainnet, real-value, stale, old and extended bodies are rejected",()=>{
  for(const bad of [
   f({private_payments:"mainnet"}),f({private_payments:"available"}),f({private_payments:"active"}),
   f({account_beneficiaries:"enabled"}),f({relay:"yes"}),
-  f({extra:"authority"}),{...ok,network:"mainnet"},{...ok,schema_version:1},
+  {...ok,network:"mainnet"},{...ok,schema_version:1},
   {...ok,observed_at_unix:now-121},{...ok,observed_at_unix:now+31},{...ok,extra:1},
   {...ok,features:null},null,[],"ok"
  ])assert.equal(validFeatureReadiness(bad,now),false,JSON.stringify(bad));
+});
+test("unknown feature keys are ignored; a missing known feature is not",()=>{
+ assert.equal(validFeatureReadiness(f({business_approvals:"active",webhooks:"disabled"}),now),true);
+ const {relay,...missing}=ok.features;
+ assert.equal(validFeatureReadiness({...ok,features:{...missing,webhooks:"active"}},now),false);
+ assert.equal(validFeatureReadiness(f({business_approvals:"active",private_payments:"mainnet"}),now),false);
 });
 test("client reads the feature diagnostic path",async()=>{
  let requested="";

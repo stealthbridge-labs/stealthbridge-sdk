@@ -41,19 +41,19 @@ export interface PersonalPool {
 }
 
 const PERSONAL_POOLS: readonly PersonalPool[] = Object.freeze([
-  { id: "CCW3LL6DAYESXPLCI5XVHYAM2I6XOW7PUAZLXDH4UAVETQN332B5XIHL", asset: "XLM", token: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC", wasmSha256: "830977a55b6e28ba8388fde5e4ffaa67dba6bbaca5e9d4cd94c2f644bb4c41fb", policy: "blocklist", globalViewKey: "off" },
-  { id: "CAJAMQMMM5CMRY6OOHFAZSDN2UXX5ACXGF2VANERZLXWTUMCDICYW6TO", asset: "XLM", token: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC", wasmSha256: "0b03494796e66c2df3e731a0bfa34c62194d91ef95e409f6d7ba694abe081165", policy: "blocklist", globalViewKey: "traceable" },
-  { id: "CAP74XRK6XWUYL2BTVWHUBUPOB5UHXFDRNK6LAFP42RRC7EWYORFSFZH", asset: "XLM", token: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC", wasmSha256: "0b03494796e66c2df3e731a0bfa34c62194d91ef95e409f6d7ba694abe081165", policy: "blocklist", globalViewKey: "viewOnly" },
-  { id: "CBQNV6RSE42CUKGWYCPPWKALTKCQJFDJKGAFYCICZJ7DO6JMCUCZRYWX", asset: "EURC:GB3Q6QDZYTHWT7E5PVS3W7FUT5GVAFC5KSZFFLPU25GO7VTC3NM2ZTVO", token: "CCUUDM434BMZMYWYDITHFXHDMIVTGGD6T2I5UKNX5BSLXLW7HVR4MCGZ", wasmSha256: "830977a55b6e28ba8388fde5e4ffaa67dba6bbaca5e9d4cd94c2f644bb4c41fb", policy: "blocklist", globalViewKey: "off" },
+  { id: "CCVQ542UHTVJ7IMRH4A4X5IPPY5FTOHONQLFXBKRAOTSQBIIBW7RR3ZI", asset: "XLM", token: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC", wasmSha256: "12f113fd0c65d9270b2b0d1f140228ceaa2534fa2f8da595336aa4db96848fa1", policy: "blocklist", globalViewKey: "off" },
+  { id: "CAVKVIEFOC4B3AZA5MSU4MJH2V7ULR2BDUJSVKHK7V34YSAOTWH7TOOE", asset: "XLM", token: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC", wasmSha256: "5085a0c3adc7d2b85bc280be3c170dd044d5389c5730d5b20959a5063c037b67", policy: "blocklist", globalViewKey: "traceable" },
+  { id: "CA4S52TVEJPR22FQ7YOMFJGPSHDZA45CI5A6RFODWZZFGQM7MXATP6VP", asset: "XLM", token: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC", wasmSha256: "5085a0c3adc7d2b85bc280be3c170dd044d5389c5730d5b20959a5063c037b67", policy: "blocklist", globalViewKey: "viewOnly" },
+  { id: "CC3ON5MXB3BC6GIOUG55XKGZWOI6J7D62FROSO7ELUNPP6R2AQMJHLXZ", asset: "EURC:GB3Q6QDZYTHWT7E5PVS3W7FUT5GVAFC5KSZFFLPU25GO7VTC3NM2ZTVO", token: "CCUUDM434BMZMYWYDITHFXHDMIVTGGD6T2I5UKNX5BSLXLW7HVR4MCGZ", wasmSha256: "12f113fd0c65d9270b2b0d1f140228ceaa2534fa2f8da595336aa4db96848fa1", policy: "blocklist", globalViewKey: "off" },
 ].map((p) => Object.freeze(p as PersonalPool)));
 
 export const PERSONAL_SHIELDED_POOL = Object.freeze({
   rail: "personal-shielded-pool" as const,
   network: "testnet" as const,
   upstream: "NethermindEth/stellar-private-payments",
-  deploymentCommit: "25f64658e5c26e0f7aac4b35e68f0fed1507cb83",
+  deploymentCommit: "95f1e4590b3ef0bec5d836d2f51d2b47b42e290e",
   proofSystem: "Groth16/BN254 (Circom), Poseidon2",
-  trustedSetup: "local (single party)" as const,
+  trustedSetup: "ceremony (small, best-effort multi-party)" as const,
   pools: PERSONAL_POOLS,
   /** Verified by in-process evidence (stealthbridge-contracts integrations/evidence). */
   smartAccountAuthorization: Object.freeze({
@@ -64,10 +64,10 @@ export const PERSONAL_SHIELDED_POOL = Object.freeze({
   release: Object.freeze<RailRelease>({ testnet: "enabled-test-assets", mainnet: "NO_GO" }),
   /** Blockers for mainnet and real value. None of them blocks Testnet with test assets. */
   blockers: Object.freeze([
-    "Single-party (setup=local) Groth16 trusted setup for every circuit.",
+    "Trusted setup is a small, best-effort ceremony; upstream asks for a larger, decentralized one before mainnet.",
     "Upstream code unaudited; pools, admin and association sets operated by a third party.",
-    "Upstream client deposit-flow tests fail at the pinned commit.",
     "Durable note and event indexing beyond the ~7-day RPC event window not built.",
+    "Upstream test suite not yet re-run at the new pin, and no USDC pool on Testnet.",
   ]),
   disclosure: Object.freeze<DisclosureModel[]>([
     { operation: "deposit", fields: { depositor: "public", amount: "public", time: "public", feePayer: "public", pool: "public", noteOwner: "hidden" },

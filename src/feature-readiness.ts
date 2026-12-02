@@ -26,13 +26,18 @@ export interface FeatureReadiness {
 const SCHEMA=["active","schema-missing","database-unavailable"];
 const exact=(v:Record<string,unknown>,keys:string[])=>
  Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
+const has=(v:Record<string,unknown>,keys:string[])=>keys.every(k=>Object.hasOwn(v,k));
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==="object"&&!Array.isArray(v);
-/** Reject stale, extended, mainnet or real-value bodies. */
+/**
+ * Reject stale, mainnet or real-value bodies. Feature keys this SDK does not
+ * know are ignored so the backend can add features without breaking
+ * published SDKs; every known feature stays required and strictly checked.
+ */
 export function validFeatureReadiness(value:unknown,nowUnix:number):value is FeatureReadiness {
  if(!obj(value)||!Number.isSafeInteger(nowUnix)||nowUnix<=0)return false;
  if(!exact(value,["schema_version","network","observed_at_unix","features"]))return false;
  const f=value.features;
- if(!obj(f)||!exact(f,["account_beneficiaries","relay","private_payments"]))return false;
+ if(!obj(f)||!has(f,["account_beneficiaries","relay","private_payments"]))return false;
  const at=value.observed_at_unix;
  return value.schema_version===2&&value.network==="testnet"&&
   Number.isSafeInteger(at)&&Number(at)>0&&nowUnix-Number(at)>=-30&&nowUnix-Number(at)<=120&&

@@ -40,9 +40,9 @@ test("personal pools are the locked Testnet set, with checksummed ids and pinned
     assert.equal(strkeyPayload(p.token)?.kind, "C");
     assert.match(p.wasmSha256, /^[0-9a-f]{64}$/);
   }
-  assert.equal(personalPool("CCW3LL6DAYESXPLCI5XVHYAM2I6XOW7PUAZLXDH4UAVETQN332B5XIHL")?.asset, "XLM");
+  assert.equal(personalPool("CCVQ542UHTVJ7IMRH4A4X5IPPY5FTOHONQLFXBKRAOTSQBIIBW7RR3ZI")?.asset, "XLM");
   assert.equal(personalPool("CBKLEZ3T7EFGQS3OFB4KGAAKEZ3KF2YJTWBOXWKUIKTIFWJ56UF6SNKI"), null, "the superseded pool is not offered");
-  assert.equal(PERSONAL_SHIELDED_POOL.trustedSetup, "local (single party)");
+  assert.equal(PERSONAL_SHIELDED_POOL.trustedSetup, "ceremony (small, best-effort multi-party)");
 });
 
 test("disclosure models never call a deposit or withdrawal private, and business never hides counterparties", () => {

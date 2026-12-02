@@ -6,3 +6,5 @@ tests/fixtures/next-app/vendor/
 .env.*
 !.env.example
 *.log
+tests/browser/app.js
+tests/browser/results*.json
