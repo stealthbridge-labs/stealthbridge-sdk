@@ -38,7 +38,6 @@ window.harness = {
     const client = createPrivateClient({
       network: "testnet",
       rpcUrl: new URL("/rpc", location.href).href,
-      horizonUrl: new URL("/horizon", location.href).href,
       networkPassphrase: setup.networkPassphrase,
       deployment: setup.deployment,
       pools: { XLM: setup.pool },

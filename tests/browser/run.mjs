@@ -16,7 +16,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { chromium } from "playwright";
-import StellarSdk from "@stellar/stellar-sdk";
+import * as StellarSdk from "@stellar/stellar-sdk";
 import { startServer, startWalletOrigin } from "./server.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -76,6 +76,7 @@ async function openBrowser(profile, dir, port) {
   });
   const page = ctx.pages()[0] ?? await ctx.newPage();
   page.on("console", (m) => { if (m.type() === "error") console.error(`  [page] ${m.text().slice(0, 300)}`); });
+  page.on("requestfailed", (r) => console.error(`  [net] ${r.failure()?.errorText} ${r.url().slice(0, 200)}`));
   if (profile === "mobile") {
     const cdp = await ctx.newCDPSession(page);
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });

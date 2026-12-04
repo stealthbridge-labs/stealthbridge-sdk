@@ -33,7 +33,8 @@ export interface PrivateClientConfig {
   /** Only "testnet" is accepted; a local quickstart counts as Testnet development. */
   network: StellarNetwork;
   rpcUrl: string;
-  horizonUrl: string;
+  /** Horizon, for public balances. Without it `balances().public` is empty. */
+  horizonUrl?: string;
   networkPassphrase: string;
   deployment: DeploymentConfig;
   /** Pool contract per asset; every id must be an enabled pool in `deployment`. */
@@ -170,13 +171,16 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
       storage = await open(true); // key kept but this device's database is gone: start an empty one
     }
     const client = await m.Client.new({
-      rpcUrl: config.rpcUrl, storage, contractConfig: { ...config.deployment, networkPassphrase: config.networkPassphrase },
+      rpcUrl: config.rpcUrl, storage, contractConfig: { ...config.deployment, rpcUrl: config.rpcUrl, networkPassphrase: config.networkPassphrase },
       circuitsBaseUrl: config.circuitsBaseUrl, circuitLock: config.circuitLock,
       ...(config.proverWorkerUrl ? { proverWorkerUrl: config.proverWorkerUrl } : {}),
       ...(config.proverThreads !== undefined ? { proverThreads: config.proverThreads } : {}),
     });
-    // Decompress proving keys ahead of the first proof; best effort.
-    void client.prepareProvers().catch(() => undefined);
+    // Decompress proving keys before the first proof. Upstream allows a proof
+    // 30 s (PROVE_TIMEOUT_MS), and a first proof that has to wait for
+    // decompression can run out of time. Best effort: a key that fails here
+    // is decompressed on its first proof instead.
+    await client.prepareProvers().catch(() => undefined);
     return { storage, client };
   }
 
@@ -281,6 +285,7 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
     target?.addEventListener(m.TX_PROGRESS_EVENT, onUpstream);
     let hashes: string[];
     try {
+      if (kind === "private-send" || kind === "withdraw") await s.client.sync(); // spend only from up-to-date notes
       const result = await run(s);
       if (typeof result === "string") hashes = [result];
       else {
@@ -301,6 +306,8 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
       last = await confirmed(hash, opts.signal);
     }
     const txHash = hashes[hashes.length - 1]!;
+    // Index the confirmed ledger so the new notes are spendable right away.
+    await s.client.sync().catch(() => undefined);
     emit({ stage: "confirmed", txHash, ledger: last.ledger });
     const receipt: Receipt = {
       id: txHash, kind, asset, amount, confirmedAt: last.at, ledger: last.ledger, txHash,
@@ -354,9 +361,9 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
 
   const trimZeros = (v: string) => (v.includes(".") ? v.replace(/0+$/, "").replace(/\.$/, "") : v) || "0";
 
-  async function publicBalances(address: string): Promise<Balances["public"]> {
+  async function publicBalances(horizonUrl: string, address: string): Promise<Balances["public"]> {
     let res: Response;
-    try { res = await fetch(`${config.horizonUrl.replace(/\/$/, "")}/accounts/${address}`); } catch (cause) {
+    try { res = await fetch(`${horizonUrl.replace(/\/$/, "")}/accounts/${address}`); } catch (cause) {
       throw new PrivateError("NETWORK", "Horizon is unreachable.", { cause });
     }
     if (res.status === 404) return [{ asset: "XLM", amount: "0" }];
@@ -475,7 +482,7 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
         try { priv.push({ asset, amount: fromBaseUnits(await p.balance()) }); } finally { p.free(); }
       }
       const tip = await rpc<{ sequence: number }>("getLatestLedger", {}).catch(() => null);
-      return { public: await publicBalances(s.wallet.address), private: priv, syncedThroughLedger: tip?.sequence ?? null };
+      return { public: config.horizonUrl ? await publicBalances(config.horizonUrl, s.wallet.address) : [], private: priv, syncedThroughLedger: tip?.sequence ?? null };
     },
 
     async receipts() { return (await loadReceipts(need().owner)).receipts; },
