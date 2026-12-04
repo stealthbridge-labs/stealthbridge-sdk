@@ -37,6 +37,17 @@ for (const c of lockedPools) {
 if (PERSONAL_SHIELDED_POOL.deploymentCommit !== lockPersonal.upstream.deploymentCommit) failures.push("personal deploymentCommit drift");
 if (!BUSINESS_CONFIDENTIAL_TOKEN.upstreamRelease.includes(lockBusiness.upstream.commit)) failures.push("business upstream release drift");
 
+// The vendored copy used by `npm test` must equal the live lock.
+{
+  const { readFile } = await import("node:fs/promises");
+  const vendored = JSON.parse(await readFile(new URL("../tests/fixtures/privacy-dependency-lock.v2.json", import.meta.url), "utf8"));
+  if (JSON.stringify(vendored) !== JSON.stringify(lock)) failures.push("tests/fixtures/privacy-dependency-lock.v2.json differs from the canonical lock; copy it again");
+}
+const { UPSTREAM_PIN } = await import("../dist/private/index.js");
+const npmLock = lockPersonal.upstream.npmClient;
+for (const [k, l] of [["version", npmLock.version], ["integrity", npmLock.integrity], ["commit", npmLock.provenanceCommit]])
+  if (UPSTREAM_PIN[k] !== l) failures.push(`upstream client ${k}: SDK ${UPSTREAM_PIN[k]} != lock ${l}`);
+
 if (failures.length) {
   console.error("Privacy pin drift between the SDK and the canonical lock:\n- " + failures.join("\n- "));
   process.exit(1);

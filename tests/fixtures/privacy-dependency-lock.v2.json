@@ -1,0 +1,258 @@
+{
+  "schemaVersion": 2,
+  "canonical": true,
+  "supersedes": "integrations/upstream-source-lock.v1.json (removed in the confidential reset; see tag archive/pre-confidential-reset)",
+  "recordedAt": "2026-12-01",
+  "network": "testnet",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "policy": "ADR-0007 (workspace docs/adr/0007-privacy-architecture.md). No StealthBridge-authored circuit, verifier or proof system ships without independent cryptographic review (ADR-0002 §2). Release status is per network (workspace CLAUDE.md section 3): NO_GO means no mainnet and no real value, never no Testnet.",
+  "rails": {
+    "personal-shielded-pool": {
+      "upstream": {
+        "repository": "NethermindEth/stellar-private-payments",
+        "license": "Apache-2.0 (workspace); circomlib LGPL-3.0; circuit artifacts carry GPL-3.0 tooling notices",
+        "deploymentCommit": "95f1e4590b3ef0bec5d836d2f51d2b47b42e290e",
+        "deploymentCommitNote": "cli-v0.5.0 and circuits-v0.8 both tag this commit; its deployments/testnet/deployments.json records the live Testnet deployment (redeployed 2026-12-01 at ledger 6008353 with the ceremony keys, upstream #857). Re-pinned from 25f64658 because the cli-v0.4.0 / npm 0.4.0 client predates upstream #814 (post-quantum note encryption) and the 25f64658 registry refuses its 32-byte encryption keys (InvalidKeyLength = 1), so the previous pin had no working released client.",
+        "cliRelease": {
+          "tag": "cli-v0.5.0",
+          "commit": "95f1e4590b3ef0bec5d836d2f51d2b47b42e290e",
+          "assetSha256": {
+            "dist.tar.gz": "32b7aeff41e91248e2a2a4544d6c18db86dfd644ff400c513b88f8d31c53298a",
+            "source-bundle.tar.gz": "431cf2b4ba7043d7e1f57c625efb7b283294660b9db1fa031b0c5f29627bd87e",
+            "spp-x86_64-unknown-linux-gnu.tar.gz": "858ccdd6f60b3888674ea2338b0aab3bd4fe6c2fc167a5581ee48dbe0a9e82d9"
+          }
+        },
+        "circuitsRelease": {
+          "tag": "circuits-v0.8",
+          "commit": "95f1e4590b3ef0bec5d836d2f51d2b47b42e290e",
+          "circuitsJsonMetaCommit": "1f3b70d582753dd4c84535208a4ba41a33765ea3",
+          "circom": "2.2.3",
+          "circomlibCommit": "35e54ea21da3e8762557234298dbb553c175ea8d",
+          "circomWitnessRs": "0.3.0"
+        },
+        "npmClient": {
+          "package": "stellar-private-payments",
+          "version": "0.5.0",
+          "integrity": "sha512-IZIm51UCqW4VexwCXhdjziMuOKLGg4s4oiO3TiUpg4+q0emZil6p9BorfdcO2/c4UQzE8qzbe0tPcimE5e6n3Q==",
+          "provenanceCommit": "95f1e4590b3ef0bec5d836d2f51d2b47b42e290e",
+          "sourceProvenance": "npm SLSA provenance (registry attestation) binds 0.5.0 to 95f1e4590b3ef0bec5d836d2f51d2b47b42e290e, built by .github/workflows/release.yml on main. (0.4.0 was likewise bound to cebb972, the cli-v0.4.0 commit.)"
+        },
+        "sourceBlobs": {
+          "circuits/src/policy_tx_2_2.circom": "bb6b47b867ca0928eeb8f93d63465f778f1a60a8",
+          "circuits/src/core/merkle.rs": "0599bdf12cb71484bbdf75ca0cc6b032f39905bb",
+          "contracts/pool/src/lib.rs": "1ad5516caa3d0f804c90cb8c41443121657320c6",
+          "contracts/circom-groth16-verifier/src/lib.rs": "3bca329d7a4e92144f7742fd8c58249a32fd5e0e",
+          "deployments/testnet/circuits.json": "4ed52d2112aca15c1ee504ad141c62284eedcf55",
+          "deployments/testnet/deployments.json": "18e1ec3bf5eb359aa0324b46a59be5ba7d27eaae"
+        }
+      },
+      "toolchain": {
+        "rust": "1.97.1",
+        "sorobanSdk": "29.0.1#e1671a0cb58d4b8c0bb8de115caf080ca01676e8",
+        "stellarCli": "30.0.1#f2a7b74175c34585f3b30a1abf42a2d41cbcc390",
+        "evidence": "Read from the contractmetav0 section (rsver, rssdkver, cliver) of the pool WASM fetched from Testnet on 2026-12-01."
+      },
+      "cryptography": {
+        "proofSystem": "Groth16",
+        "curve": "BN254",
+        "hash": "Poseidon2",
+        "circuitForLivePolicy": "policy_tx_2_2_B",
+        "trustedSetup": "ceremony",
+        "trustedSetupNote": "Every circuit in circuits.json at the pin records setup=ceremony: upstream's small, best-effort multi-party ceremony (deployments/testnet/circuit_keys/README.md). Upstream itself asks for a larger, more decentralized ceremony before mainnet. Testnet only.",
+        "circuitArtifacts": {
+          "policy_tx_2_2_B": {
+            "r1cs": "3cd79e47a124b99d3ec698dcf63938fe5bb51a05ff13b7b3d98a854336bbaa7c",
+            "graph.bin": "d4dc29962f760ce9ed5ddbab3619e3c0502daa02d6b8a608d77df330cff6a397",
+            "proving_key.bin": "e529746ecb50bbbf7f784f8f7cc349f130eba70a410398ca5bb07281f2f6ae9c"
+          }
+        },
+        "circuitArtifactCheck": "R1CS and witness graph for policy_tx_2_2_B are unchanged from circuits-v0.7; only the proving/verification keys changed (ceremony)."
+      },
+      "testnetDeployment": {
+        "source": "deployments/testnet/deployments.json at deploymentCommit",
+        "deploymentLedger": 6008353,
+        "operator": "Nethermind (third party). Pool admin and association-set lists are controlled by its admin account, not by StealthBridge.",
+        "contracts": [
+          {
+            "role": "pool",
+            "asset": "native",
+            "policy": "blocklist",
+            "gvk": "off",
+            "id": "CCVQ542UHTVJ7IMRH4A4X5IPPY5FTOHONQLFXBKRAOTSQBIIBW7RR3ZI",
+            "wasmSha256": "12f113fd0c65d9270b2b0d1f140228ceaa2534fa2f8da595336aa4db96848fa1",
+            "wasmBytes": 43628
+          },
+          {
+            "role": "pool",
+            "asset": "native",
+            "policy": "blocklist",
+            "gvk": "traceable",
+            "id": "CAVKVIEFOC4B3AZA5MSU4MJH2V7ULR2BDUJSVKHK7V34YSAOTWH7TOOE",
+            "wasmSha256": "5085a0c3adc7d2b85bc280be3c170dd044d5389c5730d5b20959a5063c037b67",
+            "wasmBytes": 49683
+          },
+          {
+            "role": "pool",
+            "asset": "native",
+            "policy": "blocklist",
+            "gvk": "viewOnly",
+            "id": "CA4S52TVEJPR22FQ7YOMFJGPSHDZA45CI5A6RFODWZZFGQM7MXATP6VP",
+            "wasmSha256": "5085a0c3adc7d2b85bc280be3c170dd044d5389c5730d5b20959a5063c037b67",
+            "wasmBytes": 49683
+          },
+          {
+            "role": "pool",
+            "asset": "EURC:GB3Q6QDZYTHWT7E5PVS3W7FUT5GVAFC5KSZFFLPU25GO7VTC3NM2ZTVO",
+            "policy": "blocklist",
+            "gvk": "off",
+            "id": "CC3ON5MXB3BC6GIOUG55XKGZWOI6J7D62FROSO7ELUNPP6R2AQMJHLXZ",
+            "wasmSha256": "12f113fd0c65d9270b2b0d1f140228ceaa2534fa2f8da595336aa4db96848fa1",
+            "wasmBytes": 43628
+          },
+          {
+            "role": "groth16-verifier",
+            "key": "B",
+            "id": "CAVJXXERGEV7NB2YHCY4JOGMS4XRLTCHMTS4AZ2FRKYGYRDFMPDDK3QN",
+            "wasmSha256": "d04e936fc9f8d25ad6d0938c18cca132b9ff27052b9446ab20be28baa87ab112",
+            "wasmBytes": 4646
+          },
+          {
+            "role": "groth16-verifier",
+            "key": "B_gvk_T",
+            "id": "CAD62LCTZTK7ASWO3EIP6QPWUDOMZ257UCHCJUTILGWJGEIUW4PJPGVA",
+            "wasmSha256": "f9bb458aca0e103638b21c375e2ce69c21753f09722e56b1226201644b836800",
+            "wasmBytes": 6118
+          },
+          {
+            "role": "groth16-verifier",
+            "key": "B_gvk_V",
+            "id": "CCPJXGH6QF2BN4J6HJ5NIEFWLIFTXHVR6NEAD3SQLC2HD54MXDMT7WDW",
+            "wasmSha256": "2c2c18f8ec4e33bedcaa3ea7ef7c9812e9b9222bd2a554e016635ed4a74cff03",
+            "wasmBytes": 5478
+          },
+          {
+            "role": "asp-membership",
+            "id": "CC26UWXBC4R4BY6ZYVR4AEMO7B3GFFNACTP4INEFBYY6VBLHC6C5Z2IB",
+            "wasmSha256": "200de644766c89997722af58e4aa7aec8ccdd2b3f8416aedd22179c280f2cf2c",
+            "wasmBytes": 22386
+          },
+          {
+            "role": "asp-non-membership",
+            "id": "CBXH44FMBAFG2BDW45PPGNSHDROBB3TBXHIP76VJRM6EOS5RMGPCBERJ",
+            "wasmSha256": "eefb615178e50dc55931fa4d1bf51bc3ea42176fcca80492f302d2695c91e9cc",
+            "wasmBytes": 40570
+          },
+          {
+            "role": "public-key-registry",
+            "id": "CCBS7EWK4FVHAZ6FFYDHCPCWCWQCXANQFCACVI4R5357KY6NQNWR4EXS",
+            "wasmSha256": "10bf90eff73ba77b502345562fe1d3b1b72647f48f9dd32be3590dc6e07fc91d",
+            "wasmBytes": 8990
+          },
+          {
+            "role": "public-key-registry-verifier",
+            "id": "CDZ42C6UM3H3VKUOHQ5M3GDM65YQYBAQQDPIZPS7NQSBNEXM6QBTKYDT",
+            "wasmSha256": "2ba5b3f6ffb544cb5b3fcb10812fb285d5027e288c595d5b6840e9b8279ccb20",
+            "wasmBytes": 4198
+          }
+        ],
+        "supersededDeployment": "Deployment of 25f64658 (pool CCW3LL6D…, EURC pool CBQNV6RS…, verifier CCGCOFDO…, registry CDWAK76P…; pinned 2026-11-27) and before it CBKLEZ3T… (ADR-0006). Its pools still answer but upstream no longer uses them."
+      },
+      "reproduction": {
+        "poolWasm": "byte-identical",
+        "poolWasmDetail": "Rebuilt from deploymentCommit 95f1e45 with Rust 1.97.1 and the released Stellar CLI 30.0.1 (#f2a7b741) via scripts/reproduce_spp_pool.sh on 2026-12-02: pool (12f113fd…, 43,628 B) and pool-gvk (5085a0c3…, 49,683 B) are byte-identical to the WASM fetched from Testnet on 2026-12-01.",
+        "proofAgainstLiveVerifier": "superseded",
+        "otherContracts": "asp-membership, asp-non-membership, public-key-registry, the registry verifier and the three Groth16 verifiers are verified against Testnet by hash (the ASP and registry-verifier hashes also match deployments.json), not yet rebuilt from source.",
+        "proofAgainstLiveVerifierDetail": "integrations/evidence/nethermind-policy-b-testnet-verifier.v1.json targets the previous verifier CCGCOFDO… and proving key; it is kept as history and `--live-proof` fails until it is regenerated for CAVJXXER…. Real Testnet transactions from scripts/spp_e2e.sh exercise the live verifier instead.",
+        "integrationRules": [
+          "The Groth16 verifier alone accepts non-canonical public inputs (x + r). The pool rejects them before verifying (NonCanonicalPublicInput = 13). StealthBridge must never call a verifier directly without canonicalizing public inputs."
+        ],
+        "upstreamTestSuite": {
+          "run": "not re-run at 95f1e45; the 2026-11-27 run (44 passed, 10 client deposit-flow failures) was at the previous pin 25f64658."
+        }
+      },
+      "audit": {
+        "status": "unaudited",
+        "evidence": "Upstream README: work in progress, not audited, not for production with real assets."
+      },
+      "release": {
+        "testnet": "enabled-test-assets",
+        "mainnet": "NO_GO",
+        "note": "Testnet with test assets and disposable keys only. The blockers below govern mainnet and real value."
+      },
+      "blockers": [
+        "Trusted setup is a small, best-effort ceremony; upstream asks for a larger, decentralized one before mainnet.",
+        "Upstream code unaudited.",
+        "Pools, admin and association sets are operated by a third party.",
+        "Durable note and event indexing beyond the ~7-day RPC event window not yet built.",
+        "Upstream test suite not yet re-run at the new pin, and no USDC pool on Testnet."
+      ]
+    },
+    "business-confidential-token": {
+      "upstream": {
+        "repository": "OpenZeppelin/stellar-contracts",
+        "license": "MIT",
+        "tag": "v0.8.0",
+        "commit": "ddc327eb92d63709436da3a8455f641c2d5476c5",
+        "crate": "stellar-confidential =0.8.0",
+        "sourceBlobs": {
+          "packages/confidential/README.md": "ab1ec69366fd11147eae55431ffbe11fb3f16f56",
+          "packages/confidential/src/storage.rs": "2f894263a328d75c3fb87efc3656310d4b50d5d5",
+          "packages/confidential/src/verifier/mod.rs": "9b7b9424e0b4f6c23da0393ecb1c35a051fd3bd0",
+          "packages/confidential/circuits/transfer/src/main.nr": "b652748a68a7eb7757d79f95e7eb4af5675d94c0",
+          "packages/confidential/docs/protocol/security.md": "ce2e211db4644fefc6370d2c60a048333f22cdf6"
+        }
+      },
+      "toolchain": {
+        "sorobanSdk": "28.0.0",
+        "nargo": "1.0.0-beta.11",
+        "bb": "0.87.0"
+      },
+      "cryptography": {
+        "commitments": "Pedersen on Grumpkin (unchunked)",
+        "proofSystem": "UltraHonk (keccak oracle hash), verified cross-contract by the verifier registry",
+        "disclosure": "Per-transfer ephemeral ECDH ciphertexts for recipient and registered auditor keys",
+        "verificationKeyBlobs": {
+          "register.vk.bin": "dd1ec9f86efad8a0b8003c77cbcff371247b75a4",
+          "transfer.vk.bin": "3d285342a978d7e676e7b6bc18f4fe942e540467",
+          "withdraw.vk.bin": "3358a7282ef78d7d763e2e879a70764b8422492d",
+          "set_spender.vk.bin": "6ae4cbdfcf4eae5dc2a2b3607f22147c1df16fd3",
+          "spender_transfer.vk.bin": "d093c218d8a7890ac539363ece199be133c5d352",
+          "clawback.vk.bin": "e19728aaabc1a02e4ca69393ff22594d69ad92ce"
+        },
+        "trustedSetup": "none required (UltraHonk, universal SRS)"
+      },
+      "clientSdk": {
+        "official": "none: v0.8.0 ships a normative client specification (packages/confidential/docs/sdk) with conformance vectors, not a package",
+        "thirdPartyCandidates": [
+          {
+            "package": "stellar-confidential-token-sdk",
+            "version": "0.1.9",
+            "publisher": "individual maintainer (not OpenZeppelin)",
+            "lastPublished": "2026-08-06",
+            "status": "unreviewed; predates v0.8.0; must pass the v0.8.0 conformance vectors before any use"
+          }
+        ]
+      },
+      "testnetDeployment": {
+        "contracts": [],
+        "note": "No StealthBridge or upstream Testnet deployment of the confidential token suite is known. Deploying the example suite needs owner approval."
+      },
+      "audit": {
+        "status": "audited-at-snapshot",
+        "report": "audits/Stellar Contracts Library v0.8.0 Audit.pdf (sha256 52cff3150ad82eea6c62d4ff564c79149952b98c17d1cddc05fb2964fe5764d0)",
+        "scope": "Diff audit 9c5e279..2128f11 covering tokens/src/confidential (auditor, verifier, compliance, storage) and every Noir circuit; plus 'fbfde38..a5bd8cb' covering the confidential verifier.",
+        "gap": "The release (ddc327eb) moved the package to packages/confidential; changes between snapshot 2128f11 and the release are not verified here. The client layer is out of scope (unaudited)."
+      },
+      "release": {
+        "testnet": "not-built",
+        "mainnet": "NO_GO",
+        "note": "Later, optional rail (CLAUDE.md section 4). Not built until the Personal rail works end to end."
+      },
+      "blockers": [
+        "No reviewed client implementation (keys, witnesses, proving, wallet state).",
+        "No Testnet deployment to integrate against.",
+        "Audit-snapshot-to-release delta not yet reviewed."
+      ]
+    }
+  }
+}

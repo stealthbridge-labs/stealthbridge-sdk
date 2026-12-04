@@ -58,7 +58,22 @@ export interface UpstreamModule {
   TX_PROGRESS_EVENT: string;
 }
 
-export const UPSTREAM_VERSION = "0.5.0";
+/**
+ * The upstream browser client this SDK is built and tested against. Must
+ * equal `rails.personal-shielded-pool.upstream.npmClient` in
+ * stealthbridge-contracts/integrations/privacy-dependency-lock.v2.json;
+ * tests/upstream-pin.test.mjs fails the build on drift.
+ */
+export const UPSTREAM_PIN = Object.freeze({
+  package: "stellar-private-payments",
+  version: "0.5.0",
+  integrity: "sha512-IZIm51UCqW4VexwCXhdjziMuOKLGg4s4oiO3TiUpg4+q0emZil6p9BorfdcO2/c4UQzE8qzbe0tPcimE5e6n3Q==",
+  /** Source commit named by the package's npm SLSA provenance (also cli-v0.5.0 / circuits-v0.8). */
+  commit: "95f1e4590b3ef0bec5d836d2f51d2b47b42e290e",
+  cliTag: "cli-v0.5.0",
+});
+
+export const UPSTREAM_VERSION = UPSTREAM_PIN.version;
 
 export async function loadUpstream(): Promise<UpstreamModule> {
   return (await import("stellar-private-payments")) as unknown as UpstreamModule;
