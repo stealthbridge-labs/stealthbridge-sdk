@@ -118,3 +118,12 @@ test("the client refuses mainnet and pools outside the deployment", () => {
   assert.throws(() => createPrivateClient({ ...base, pools: { EURC: "COTHER" } }), (e) => e.code === "INVALID_INPUT");
   assert.equal(createPrivateClient(base).capabilities(), null);
 });
+
+test("without Stellar Wallets Kit installed, listing wallets fails with a typed error", async () => {
+  const client = createPrivateClient({ network: "testnet", rpcUrl: "http://x", networkPassphrase: TESTNET,
+    deployment: { network: "testnet", kdf_domain: "Nethermind", pools: [] }, pools: {}, circuitsBaseUrl: "/c/",
+    circuitLock: {}, keyStore: new MemoryKeyStore() });
+  await assert.rejects(client.listWallets(), (e) => e instanceof PrivateError && e.code === "UNSUPPORTED_WALLET");
+  await assert.rejects(client.getShieldedAddress(), (e) => e.code === "KEYS_MISSING");
+  await assert.rejects(client.shield("EURC", "1"), (e) => e.code === "INVALID_INPUT" || e.code === "KEYS_MISSING");
+});

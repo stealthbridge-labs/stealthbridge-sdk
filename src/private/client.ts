@@ -68,6 +68,24 @@ interface Session {
 
 interface StoredReceipts { receipts: Receipt[]; seenNotes: string[]; ownLedgers: number[] }
 
+/** Upstream's worker-call timeout ("operation timed out after N ms"). */
+const WORKER_TIMEOUT = /operation timed out after (\d+) ms/;
+const isWorkerTimeout = (e: unknown) => WORKER_TIMEOUT.test(String((e as Error)?.message ?? e));
+
+/**
+ * Upstream 0.5.0 throws refusals but resolves other failures before any step
+ * confirmed as `{ status: "failed", hashes: [] }` (execute_result,
+ * sdk/web/src/client/execute/mod.rs at 95f1e45). Turn the two we act on, a
+ * worker timeout and a wallet rejection (code -4), into thrown errors.
+ */
+function asThrown(result: UpstreamExecuteResult | string): UpstreamExecuteResult | string {
+  if (typeof result === "string" || result.status !== "failed" || result.hashes.length > 0) return result;
+  if (result.code === -4 || isWorkerTimeout(result.message)) {
+    throw Object.assign(new Error(result.message ?? "failed"), result.code === undefined ? {} : { code: result.code });
+  }
+  return result;
+}
+
 export function createPrivateClient(config: PrivateClientConfig): PrivateClient & {
   /** How proofs run on this device (serial or threaded), once connected. */
   proverInfo(): { mode: "serial" | "threaded" | "custom"; threads: number | null } | null;
@@ -265,11 +283,17 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
     const emit = (e: ProgressEvent) => { try { opts.onProgress?.(e); } catch { /* listener errors are the app's */ } };
     emit({ stage: "preparing" });
     let proving: { start: number; timer: ReturnType<typeof setInterval> } | null = null;
+    // Upstream stages seen in the current attempt: whether proving started,
+    // and whether the transaction reached the wallet or the network.
+    let sawProve = false;
+    let sawSign = false;
     const stopProving = () => { if (proving) { clearInterval(proving.timer); proving = null; } };
     const m = await mod();
     const onUpstream = (ev: Event) => {
       const stage = (ev as CustomEvent<{ stage?: string }>).detail?.stage;
+      if (stage === "sign" || stage === "submit") sawSign = true;
       if (stage === "prove") {
+        sawProve = true;
         if (!proving) {
           const start = Date.now();
           proving = { start, timer: setInterval(() => emit({ stage: "proving", elapsedMs: Date.now() - start }), 1000) };
@@ -284,9 +308,26 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
     const target = typeof window !== "undefined" ? window : null;
     target?.addEventListener(m.TX_PROGRESS_EVENT, onUpstream);
     let hashes: string[];
+    // Pause background sync while this operation runs: on a slow device it
+    // keeps the storage worker busy, and upstream allows some key reads 1 s.
+    s.client.stopBackgroundSync();
     try {
       if (kind === "private-send" || kind === "withdraw") await s.client.sync(); // spend only from up-to-date notes
-      const result = await run(s);
+      const threadedBefore = s.client.proverInfo().mode === "threaded";
+      let result: UpstreamExecuteResult | string;
+      try {
+        result = asThrown(await run(s));
+      } catch (e) {
+        // One retry after an upstream worker timeout, and only while nothing
+        // can have left the device (no sign or submit stage this attempt):
+        // (a) before proving started, or (b) on the threaded prover, which
+        // upstream replaces with its serial worker after a timeout.
+        if (!isWorkerTimeout(e) || sawSign || (sawProve && !threadedBefore)) throw e;
+        stopProving();
+        sawProve = false;
+        emit({ stage: "preparing" });
+        result = asThrown(await run(s));
+      }
       if (typeof result === "string") hashes = [result];
       else {
         if (!/^(success|ok|confirmed)$/i.test(result.status) || result.hashes.length === 0) {
@@ -295,10 +336,11 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
         hashes = [...result.hashes];
       }
     } catch (e) {
-      throw mapUpstreamError(e);
+      throw mapUpstreamError(e, { proving: sawProve, leftDevice: sawSign });
     } finally {
       stopProving();
       target?.removeEventListener(m.TX_PROGRESS_EVENT, onUpstream);
+      if (session === s) void s.client.backgroundSync().catch(() => undefined);
     }
     let last = { ledger: 0, at: "" };
     for (const hash of hashes) {
@@ -341,7 +383,7 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
     return rows;
   }
 
-  function mapUpstreamError(e: unknown): PrivateError {
+  function mapUpstreamError(e: unknown, at: { proving?: boolean; leftDevice?: boolean } = {}): PrivateError {
     if (isPrivateError(e)) return e;
     const err = e as { code?: string | number; message?: string };
     if (err?.code === -4) return walletError(e, "sign");
@@ -354,6 +396,16 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
     }
     const text = String(err?.message ?? e);
     if (/reject|denied|declin|cancel/i.test(text)) return new PrivateError("WALLET_REJECTED", "The wallet declined to sign.", { cause: e });
+    // Upstream gives the prover worker 30 s per proof (PROVE_TIMEOUT_MS) and
+    // some storage reads 1 s (sdk/web/src/workers/{prover,storage}.rs at
+    // 95f1e45); neither is configurable. Before signing nothing has left the
+    // device, so the message can say so.
+    const timeout = WORKER_TIMEOUT.exec(text);
+    if (timeout && !at.leftDevice) {
+      return new PrivateError("PROOF_FAILED", at.proving && Number(timeout[1]) >= 30_000
+        ? "This device took longer than 30 seconds to build the proof, so nothing was sent. Try again with other apps closed, or on a faster device."
+        : "This device was too busy to prepare the payment in time, so nothing was sent. Try again with other apps closed.", { cause: e });
+    }
     if (/prov|witness|circuit/i.test(text)) return new PrivateError("PROOF_FAILED", `Proof generation failed: ${text}`, { cause: e });
     if (/not registered|recipient.*(not found|unknown)/i.test(text)) return new PrivateError("INVALID_INPUT", "That account has not published a private address. Ask for their private address (sbz1:…).", { cause: e });
     return new PrivateError("NETWORK", text, { cause: e });

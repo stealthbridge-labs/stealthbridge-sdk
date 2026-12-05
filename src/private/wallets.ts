@@ -91,26 +91,45 @@ export class WalletKitAdapter {
       (id !== "wallet_connect" || this.#options.walletConnect) && (id !== "trezor" || this.#options.trezor));
   }
 
+  /** Wallet ids whose module failed to load in this browser, with the reason. */
+  readonly #failed = new Map<string, string>();
+
   async #load(): Promise<Kit> {
     this.#kit ??= (async () => {
-      const sdk = await import("@creit-tech/stellar-wallets-kit/sdk") as { StellarWalletsKit: Kit };
-      const modules = await Promise.all(this.#ids().map(async (id) => {
+      let sdk: { StellarWalletsKit: Kit };
+      try {
+        sdk = await import("@creit-tech/stellar-wallets-kit/sdk") as { StellarWalletsKit: Kit };
+      } catch (cause) {
+        this.#kit = null;
+        throw new PrivateError("UNSUPPORTED_WALLET", "Stellar Wallets Kit is not installed or failed to load.", { cause });
+      }
+      // Load each wallet on its own: one module that cannot load in this
+      // browser (or bundle) makes that wallet unavailable, not the whole list.
+      const modules = (await Promise.all(this.#ids().map(async (id) => {
         const spec = WALLETS[id]!;
-        const mod = await MODULE_LOADERS[spec.module]!();
-        const Ctor = mod[spec.className] as new (opts?: unknown) => unknown;
-        if (id === "wallet_connect") {
-          const wc = this.#options.walletConnect!;
-          // Testnet only: never offer a pubnet WalletConnect session.
-          return new Ctor({ projectId: wc.projectId, metadata: { name: wc.name, description: wc.description, url: wc.url, icons: wc.icons }, allowedChains: ["stellar:testnet"] });
+        try {
+          const mod = await MODULE_LOADERS[spec.module]!();
+          const Ctor = mod[spec.className] as new (opts?: unknown) => unknown;
+          if (id === "wallet_connect") {
+            const wc = this.#options.walletConnect!;
+            // Testnet only: never offer a pubnet WalletConnect session.
+            return new Ctor({ projectId: wc.projectId, metadata: { name: wc.name, description: wc.description, url: wc.url, icons: wc.icons }, allowedChains: ["stellar:testnet"] });
+          }
+          if (id === "trezor") return new Ctor(this.#options.trezor);
+          return new Ctor();
+        } catch (e) {
+          this.#failed.set(id, String((e as Error)?.message ?? e));
+          return null;
         }
-        if (id === "trezor") return new Ctor(this.#options.trezor);
-        return new Ctor();
-      }));
+      }))).filter((m) => m !== null);
       sdk.StellarWalletsKit.init({ modules, network: this.#options.networkPassphrase });
       return sdk.StellarWalletsKit;
     })();
     return this.#kit;
   }
+
+  /** Wallets that could not load here, and why (for diagnostics, not for users). */
+  unavailable(): ReadonlyMap<string, string> { return this.#failed; }
 
   async list(): Promise<WalletOption[]> {
     const kit = await this.#load();
@@ -131,6 +150,9 @@ export class WalletKitAdapter {
       throw new PrivateError("UNSUPPORTED_WALLET", `Unknown or unconfigured wallet "${walletId}".`);
     }
     const kit = await this.#load();
+    if (this.#failed.has(walletId)) {
+      throw new PrivateError("UNSUPPORTED_WALLET", `${spec.name} could not be loaded in this browser.`);
+    }
     let address: string;
     try {
       kit.setWallet(spec.kitId);
