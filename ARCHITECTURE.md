@@ -37,6 +37,20 @@ On Testnet (same machine, serial, public RPC, 2026-12-05): shield 18.1 s, privat
 
 Decision: **never send COOP/COEP.** It breaks wallets that answer through a popup (Albedo, xBull web) and wallet iframes (WalletConnect). Send `PROVER_ISOLATION_HEADERS`, i.e. `Document-Isolation-Policy: isolate-and-credentialless`, on the HTML document that hosts private payments. It isolates the page without touching popups, and `credentialless` keeps cross-origin images and scripts without a CORP header (wallet icons) loading, sent without cookies. Supported by Chromium 137+ on desktop and current Chrome for Android and Samsung Internet; Safari and Firefox ignore it and prove serially, which still works.
 
+### Slow devices and the 30 s limit
+
+Measured 2026-12-05 with `run.mjs --profiles mobile` (412x915 touch viewport) on the same laptop. DevTools CPU throttling (4x/6x) is **not** a usable phone proxy: Chromium refuses it on workers ("Operation is only supported for pages, not workers"), so the prover runs at full speed (4x: shield 8.8 s, send 12.2 s, withdraw 9.3 s of proving, no slower than unthrottled). The whole browser was instead limited with a cgroup CPU quota:
+
+| CPU quota (whole browser) | Page header | Prover | Shield | Private send | Withdraw | Result |
+| --- | --- | --- | --- | --- | --- | --- |
+| 100% of one core | none | serial | 12.3 s | 8.9 s | 11.6 s | all confirmed |
+| 100% of one core | DIP credentialless | 8 threads on one core | 19.6 s | 15.9 s | 19.9 s | all confirmed, slower than serial |
+| 50% of one core | none | serial | 16.3 s | 15.3 s | 20.6 s | all confirmed |
+| 50% of one core | DIP credentialless | threaded, then serial after the retry | — | — | — | `PROOF_FAILED` (over 30 s), nothing sent |
+| 25% of one core | either | — | — | — | — | `PROOF_FAILED` (over 30 s), nothing sent |
+
+Peak memory under the quota was 1.1–1.3 GiB for the whole browser. Reading: a phone with one free core about as fast as this laptop's proves well inside 30 s; at half that speed serial proving still fits (about 20 s) but more threads than free cores hurt; at a quarter, no mode fits upstream's fixed 30 s. Threads only help when the cores are actually free. Confirm on a real mid-range Android phone before tuning `proverThreads`.
+
 Limits: upstream gives each proof 30 s (`PROVE_TIMEOUT_MS`) and some storage reads 1 s, neither configurable. The SDK pauses background sync during an operation and retries once when nothing can have left the device (before proving, or on the threaded prover, which upstream then swaps for its serial one). A device still too slow gets `PROOF_FAILED` and nothing is submitted.
 
 Proving, keys and notes live on the device. The backend is only for accounts, organisations, recipient checks, transaction status and the event archive.

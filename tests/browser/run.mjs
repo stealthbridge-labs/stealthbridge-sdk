@@ -14,8 +14,10 @@
 //
 // Profiles: desktop = all cores; mobile = a 412x915 touch viewport and the
 // whole browser under a cgroup CPU quota (HARNESS_MOBILE_CPU_QUOTA, default
-// 25% of one core), or DevTools CPU throttling on the page and its workers
-// (HARNESS_MOBILE_THROTTLE=4|6). Memory = peak RSS of the browser's process tree.
+// 25% of one core), or DevTools CPU throttling (HARNESS_MOBILE_THROTTLE=4|6).
+// Chromium applies DevTools throttling to pages only ("Operation is only
+// supported for pages, not workers", recorded per target in throttledTargets),
+// so it does not slow proving: use the cgroup quota as the phone proxy. Memory = peak RSS of the browser's process tree.
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -98,12 +100,51 @@ function memorySampler(marker) {
 // core: measured 4.3x slower than one free core here), so proving, workers
 // and the page all run as on a slow phone. Falls back to two pinned cores.
 const MOBILE_CPU_QUOTA = process.env.HARNESS_MOBILE_CPU_QUOTA ?? "25%";
-// Alternative mobile proxy: DevTools CPU throttling (HARNESS_MOBILE_THROTTLE=4 or 6) instead of the cgroup quota.
+// DevTools CPU throttling (HARNESS_MOBILE_THROTTLE=4 or 6) instead of the cgroup quota; pages only, see above.
 const CDP_THROTTLE = Number(process.env.HARNESS_MOBILE_THROTTLE ?? 0) || null;
 const hasSystemdRun = (() => { try { execFileSync("systemd-run", ["--user", "--scope", "--quiet", "true"]); return true; } catch { return false; } })();
 
+/**
+ * DevTools CPU throttling on every page and worker of the browser, including
+ * the prover and storage workers (Playwright opens CDP sessions on pages
+ * only, and page throttling does not reach workers). Raw CDP over the
+ * browser endpoint: auto-attach (flattened, paused at start) to each target,
+ * throttle it, recurse into its children, then let it run.
+ */
+async function throttleEverything(cdpPort, rate) {
+  const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${cdpPort}/json/version`)).json();
+  const ws = new WebSocket(webSocketDebuggerUrl);
+  await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = fail; });
+  let id = 0;
+  const pending = new Map();
+  const send = (method, params = {}, sessionId) => new Promise((resolve) => {
+    const msgId = ++id;
+    pending.set(msgId, resolve);
+    ws.send(JSON.stringify({ id: msgId, method, params, ...(sessionId ? { sessionId } : {}) }));
+  });
+  const attach = { autoAttach: true, waitForDebuggerOnStart: true, flatten: true };
+  throttled.length = 0;
+  ws.onmessage = async ({ data }) => {
+    const msg = JSON.parse(data);
+    if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); return; }
+    if (msg.method !== "Target.attachedToTarget") return;
+    const { sessionId, targetInfo } = msg.params;
+    if (["page", "worker", "iframe", "shared_worker"].includes(targetInfo.type)) {
+      const r = await send("Emulation.setCPUThrottlingRate", { rate }, sessionId);
+      throttled.push({ type: targetInfo.type, url: targetInfo.url.slice(-60), ok: !r.error, error: r.error?.message });
+      await send("Target.setAutoAttach", attach, sessionId);
+    }
+    await send("Runtime.runIfWaitingForDebugger", {}, sessionId);
+  };
+  await send("Target.setAutoAttach", attach);
+  return { close: () => ws.close() };
+}
+const throttled = [];
+
 async function openBrowser(profile, dir, port) {
   const launch = { headless: true, args: ["--enable-features=DocumentIsolationPolicy"] };
+  const cdpPort = profile === "mobile" && CDP_THROTTLE ? port + 1000 : null;
+  if (cdpPort) launch.args.push(`--remote-debugging-port=${cdpPort}`);
   if (profile === "mobile" && !CDP_THROTTLE) {
     const wrapper = path.join(dir, "..", `chrome-mobile-${path.basename(dir)}.sh`);
     const exe = chromium.executablePath();
@@ -116,18 +157,13 @@ async function openBrowser(profile, dir, port) {
     ...launch,
     ...(profile === "mobile" ? { viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2.6 } : {}),
   });
+  if (cdpPort) ctx.on("close", (await throttleEverything(cdpPort, CDP_THROTTLE)).close);
   const page = ctx.pages()[0] ?? await ctx.newPage();
   page.on("console", (m) => {
     const t = m.text();
     if (m.type() === "error" || (process.env.HARNESS_VERBOSE && !/background sync/.test(t))) console.error(`  [page:${m.type()}] ${t.slice(0, 300)}`);
   });
   page.on("requestfailed", (r) => console.error(`  [net] ${r.failure()?.errorText} ${r.url().slice(0, 200)}`));
-  if (profile === "mobile" && CDP_THROTTLE) {
-    // DevTools CPU throttling on the page and on every worker it starts (prover, storage).
-    const throttle = async (target) => { const cdp = await ctx.newCDPSession(target); await cdp.send("Emulation.setCPUThrottlingRate", { rate: CDP_THROTTLE }); };
-    await throttle(page);
-    page.on("worker", (w) => { throttle(w).catch((e) => console.error(`  [throttle] worker: ${e.message}`)); });
-  }
   await page.goto(`http://127.0.0.1:${port}/`);
   await page.waitForFunction(() => document.title === "ready", null, { timeout: 120_000 });
   return { ctx, page };
@@ -179,6 +215,7 @@ for (const mode of modes) {
         run.steps[name] = { ms: Math.round(r.totalMs), provingMs: r.provingMs && Math.round(r.provingMs), txHash: r.receipt.txHash, ledger: r.receipt.ledger, peakMiB: memAlice.peakMiB(), stages: r.stages.map((s) => s.stage).filter((s, i, a) => s !== a[i - 1]) };
         console.log(`  ${name}: ${run.steps[name].ms} ms (proving ${run.steps[name].provingMs} ms), ${run.steps[name].peakMiB} MiB, tx ${run.steps[name].txHash}`);
       }
+      if (CDP_THROTTLE) run.throttledTargets = throttled.map(({ type, ok, error }) => ({ type, ok, ...(error ? { error } : {}) }));
       run.steps.aliceBalances = await page.evaluate(() => window.harness.call("balances"));
       await ctx.close();
 
