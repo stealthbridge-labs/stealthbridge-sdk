@@ -1,4 +1,4 @@
-export const SDK_VERSION = "0.4.0-next.0";
+export const SDK_VERSION = "0.4.0-next.1";
 export {
   StealthBridgeClient,
   ApiError,

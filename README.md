@@ -29,7 +29,7 @@
 - [Signed-in account clients](#signed-in-account-clients)
 - [Passkey accounts (Phase 1b)](#passkey-accounts-phase-1b)
 - [Errors](#errors)
-- [What is coming in Phase 1](#what-is-coming-in-phase-1)
+- [Private payments (`@stealthbridge/sdk/private`)](#private-payments-stealthbridgesdkprivate)
 - [Security and privacy rules](#security-and-privacy-rules)
 - [Development](#development)
 - [Contributing, security, license](#contributing-security-license)
@@ -53,7 +53,7 @@ Keys, notes, witnesses and proofs never leave the device through this package.
 
 | Version | Status |
 | --- | --- |
-| `0.4.0-next.0` (this branch) | **Not published.** Breaking prerelease after the confidential-payments reset. Prereleases go to npm under the `next` dist-tag; the owner publishes. |
+| `0.4.0-next.1` (this branch) | Breaking prerelease after the confidential-payments reset, with `@stealthbridge/sdk/private`. Published to npm's `next` dist-tag by the tag-triggered release workflow (`sdk-v0.4.0-next.1`) once npm trusted publishing accepts it. |
 | `0.3.0` (npm `latest`) | Published before the reset. Contains the removed public-payment and corridor APIs; do not build new work on it. |
 
 | Capability | Status |
@@ -63,7 +63,7 @@ Keys, notes, witnesses and proofs never leave the device through this package.
 | Address and amount helpers | **Available** |
 | Signed-in account clients (through the app's BFF) | **Available** |
 | OpenZeppelin passkey-account helpers | **Available**, used from Phase 1b |
-| Wallet signer interface, shielded keys, shield / send / scan / withdraw | **Being built (Phase 1)** |
+| Private payments: wallets, shielded keys, shield / send / scan / withdraw, receipts, key backup | **Prerelease** (`@stealthbridge/sdk/private`, Testnet) |
 
 Everything targets **Stellar Testnet with test assets**. Mainnet is refused.
 
@@ -206,19 +206,78 @@ A passkey account's address is public and hides nothing by itself. Shielded keys
 
 Backend error codes are stable and append-only.
 
-## What is coming in Phase 1
+## Private payments (`@stealthbridge/sdk/private`)
 
-- **Signer interface** `{ signTransaction, signAuthEntry, signMessage }` over [Stellar Wallets Kit](https://stellarwalletskit.dev) with every module (Freighter, xBull, LOBSTR, Albedo, Rabet, Hana, HOT, Klever, OneKey, Bitget, Ledger, Trezor, WalletConnect).
-- **Capability check at connect time:**
-  - Wallets that support SEP-53 `signMessage` derive shielded keys the upstream way. The same account derives the same keys in any compliant wallet, tested with fixed vectors.
-  - Wallets that don't get a device-held key with an encrypted backup, and the user is told what works with their wallet.
-- **`@stealthbridge/sdk/private`**: a browser entry around the pinned `stellar-private-payments@0.5.0` client (optional peer dependency, with `@creit-tech/stellar-wallets-kit@2.8.0` from JSR: add `@jsr:registry=https://npm.jsr.io` to `.npmrc`).
-  - `shield`, `send`, `scan`, `withdraw`;
-  - typed refusals (`DEPOSIT_BELOW_MINIMUM`, `INSUFFICIENT_BALANCE`, `TRUSTLINE_MISSING`, …);
-  - proof-progress events.
-- **Proving measured first** on desktop Chrome and a mid-range Android phone, before the app builds UI on it.
+Browser-only. Shield, send privately, receive, withdraw and keep receipts through the pinned [Stellar Private Payments](https://github.com/NethermindEth/stellar-private-payments) client. Testnet only: a mainnet passphrase throws `MAINNET_BLOCKED`.
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) and [ROADMAP.md](ROADMAP.md).
+Install the two optional peer dependencies the module loads on first use:
+
+```bash
+echo "@jsr:registry=https://npm.jsr.io" >> .npmrc
+npm install @stealthbridge/sdk@next stellar-private-payments@0.5.0 \
+  @creit-tech/stellar-wallets-kit@npm:@jsr/creit-tech__stellar-wallets-kit@2.8.0
+```
+
+Serve `node_modules/stellar-private-payments/dist/circuits/` (proving artifacts) from your origin, and pass the deployment's `deployments.json` and `circuits.json` from the pinned upstream commit.
+
+```ts
+import { createPrivateClient, isPrivateError } from "@stealthbridge/sdk/private";
+
+const client = createPrivateClient({
+  network: "testnet",
+  rpcUrl: "https://soroban-testnet.stellar.org",
+  horizonUrl: "https://horizon-testnet.stellar.org",   // optional: public balances
+  networkPassphrase: "Test SDF Network ; September 2015",
+  deployment,                                           // deployments.json
+  pools: { EURC: "CC3ON5MXB3BC6GIOUG55XKGZWOI6J7D62FROSO7ELUNPP6R2AQMJHLXZ" },
+  circuitsBaseUrl: "/spp/circuits/",
+  circuitLock,                                          // circuits.json
+  wallets: { walletConnect: { projectId, name, description, url, icons } },
+});
+
+const wallets = await client.listWallets();            // every Stellar Wallets Kit module, installed or not
+const caps = await client.connect("varial");           // caps.keySource: "wallet-message" | "device-key"
+const me = await client.getShieldedAddress();          // me.value: "sbz1:…", share as text or QR
+
+await client.shield("EURC", "10", { onProgress });     // public deposit into the pool
+await client.sendPrivately(recipient, "EURC", "4", { onProgress });  // recipient: "sbz1:…" or a registered G…
+await client.sync();                                    // find payments addressed to this device
+const { private: shielded } = await client.balances();
+await client.withdraw(caps.address, "EURC", "2", { onProgress });    // public withdrawal
+const receipts = await client.receipts();               // each row says private or public
+```
+
+| Topic | Behaviour |
+| --- | --- |
+| Wallets | One signer interface over Stellar Wallets Kit 2.8.0: Varial (formerly Freighter), xBull, LOBSTR, Albedo, Rabet, Hana, HOT, Klever, OneKey, Bitget, Ledger, Trezor, WalletConnect (needs `walletConnect` config; Testnet chain only). |
+| Shielded keys | At connect the wallet signs upstream's key-derivation message (SEP-53). If the signature verifies against the account, keys are derived from it: the same account gives the same keys in every SEP-53 wallet. Otherwise (Albedo, Rabet, Ledger, Trezor, or a non-compliant signature) the device holds an Ed25519 key, sealed with a non-extractable WebCrypto key in IndexedDB, that owns the notes while the wallet signs and pays. |
+| Backup | `backupKeys(passphrase)` returns an encrypted file (PBKDF2-SHA256 600k, AES-256-GCM). It is required for device keys; losing it loses the notes. `restoreKeys(file, passphrase)` on a new device, `forgetKeys()` to wipe keys, notes and receipts from this device. |
+| Progress | `onProgress` receives `preparing`, `proving` (elapsed time, no fake percentage), `awaiting-signature`, `submitting`, `awaiting-confirmation`, `confirmed`. |
+| Confirmation | A receipt exists only after the transaction is read back from Stellar RPC as `SUCCESS`. |
+| Errors | Every failure is a `PrivateError` with a stable `code`: `WALLET_REJECTED`, `UNSUPPORTED_WALLET`, `INSUFFICIENT_BALANCE`, `POOL_REFUSED`, `PROOF_FAILED`, `NETWORK`, `KEYS_MISSING`, `INVALID_INPUT`, `MAINNET_BLOCKED`. |
+| Proving | Upstream's prover Web Worker, multi-threaded only on a cross-origin isolated page (about 2x faster on 8 threads). Upstream allows each proof 30 seconds; a timeout before anything was signed is retried once, otherwise it is `PROOF_FAILED` and nothing is sent. |
+| Same keys everywhere | The same account derives the same shielded keys in the browser and in upstream's CLI, checked against fixed vectors (`tests/fixtures/spp-key-vectors.testnet.json`). |
+
+### Page headers for faster proofs
+
+Send `Document-Isolation-Policy: isolate-and-credentialless` on the HTML page that runs private payments (exported as `PROVER_ISOLATION_HEADERS`). Do **not** use `Cross-Origin-Opener-Policy: same-origin` with `Cross-Origin-Embedder-Policy`: that also enables threads but breaks popup wallets (Albedo, xBull web) and WalletConnect's iframe. Browsers without Document-Isolation-Policy (Safari, Firefox) prove on one thread.
+
+```ts
+// next.config.ts
+import { PROVER_ISOLATION_HEADERS } from "@stealthbridge/sdk/private";
+export default {
+  async headers() {
+    return [{ source: "/send/:path*", headers: Object.entries(PROVER_ISOLATION_HEADERS).map(([key, value]) => ({ key, value })) }];
+  },
+};
+
+// before connecting: what this page offers the prover
+proverEnvironment();   // { crossOriginIsolated, sharedMemory, cores, expected: "threaded" | "serial" }
+```
+
+The `./private` entry is browser-only: its module graph imports only its own files and the two optional peers (checked by `tests/private-exports.test.mjs`). The rest of the package (`@stealthbridge/sdk`) is the typed API client.
+
+Browser end-to-end test and proving benchmark: `tests/browser/run.mjs` (local quickstart, or `--network testnet --pool C…` with fresh friendbot keys; `--vectors-only` for the same-keys check).
 
 ## Security and privacy rules
 

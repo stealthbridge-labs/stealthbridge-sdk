@@ -2,6 +2,26 @@
 
 Notable user-visible SDK changes are recorded here. Versions follow [Semantic Versioning](https://semver.org/) once release publication is authorized.
 
+## 0.4.0-next.1 (prerelease, npm `next`)
+
+### Added
+
+- `@stealthbridge/sdk/private`: private payments in the browser over the pinned Stellar Private Payments client (`stellar-private-payments@0.5.0`, optional peer dependency). `createPrivateClient` implements the agreed `PrivateClient`: `listWallets`, `connect`, `getShieldedAddress`, `register`, `shield`, `sendPrivately`, `sync`, `balances`, `withdraw`, `receipts`, `backupKeys`, `restoreKeys`, `forgetKeys`, `lastBackupAt`, plus `connectSigner` and `proverInfo`.
+- Wallets through Stellar Wallets Kit 2.8.0 (optional peer dependency from JSR) behind one signer. Shielded keys come from the wallet's SEP-53 signature when it verifies against the account, otherwise from a device-held Ed25519 key sealed with a non-extractable WebCrypto key.
+- Passphrase-encrypted key backup (PBKDF2-SHA256 600k, AES-256-GCM), restore on a new device, and wipe.
+- `PrivateError` with stable `PrivateErrorCode`s, and progress events (`preparing`, `proving`, `awaiting-signature`, `submitting`, `awaiting-confirmation`, `confirmed`). A receipt exists only after the transaction reads back as SUCCESS.
+- `UPSTREAM_PIN` and a test that fails the build when it, the peer dependency or the browser harness drift from the canonical privacy lock.
+- `encodeAccountAddress` (G… StrKey from a 32-byte Ed25519 key).
+- `PROVER_ISOLATION_HEADERS` (`Document-Isolation-Policy: isolate-and-credentialless`) and `proverEnvironment()`: threaded proving without COOP/COEP, which break popup wallets.
+- Upstream worker timeouts: background sync pauses during an operation; one retry while nothing has been signed; a proving timeout is `PROOF_FAILED` instead of `POOL_REFUSED`, and a wallet rejection reported as a failed result is `WALLET_REJECTED`.
+- Each Stellar Wallets Kit module loads on its own; a wallet that fails to load is dropped instead of failing `listWallets()`.
+- Same-account key vectors from upstream's CLI (Testnet), checked in the browser harness.
+
+### Changed
+
+- The Personal rail pins the redeployed Testnet pools of upstream `95f1e45` (cli-v0.5.0, ceremony keys).
+- `validFeatureReadiness` ignores feature keys it does not know; known keys stay required and strictly checked.
+
 ## 0.4.0-next.0 (unreleased)
 
 Not published; the owner publishes prereleases under the `next` dist-tag. Breaking: the SDK now serves the confidential payment flow only (workspace CLAUDE.md, 2026-11-30 reset).
