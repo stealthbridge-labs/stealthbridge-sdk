@@ -3,6 +3,7 @@
 // (integrations/privacy-dependency-lock.v2.json). Reads a public GitHub file
 // (or PRIVACY_LOCK_FILE); never runs in `npm test`.
 import { PERSONAL_SHIELDED_POOL, BUSINESS_CONFIDENTIAL_TOKEN } from "../dist/privacy-rails-v2.js";
+import { ownPoolDrift } from "./own-pool-drift.mjs";
 
 const ref = process.env.PRIVACY_LOCK_REF ?? "main";
 const url = `https://raw.githubusercontent.com/stealthbridge-labs/stealthbridge-contracts/${ref}/integrations/privacy-dependency-lock.v2.json`;
@@ -34,6 +35,8 @@ for (const c of lockedPools) {
   if (!p) failures.push(`personal pool ${c.id} missing from the SDK`);
   else if (p.wasmSha256 !== c.wasmSha256) failures.push(`personal pool ${c.id} wasm ${p.wasmSha256} != lock ${c.wasmSha256}`);
 }
+// StealthBridge's own Testnet pools (USDC).
+failures.push(...ownPoolDrift(lockPersonal, PERSONAL_SHIELDED_POOL));
 if (PERSONAL_SHIELDED_POOL.deploymentCommit !== lockPersonal.upstream.deploymentCommit) failures.push("personal deploymentCommit drift");
 if (!BUSINESS_CONFIDENTIAL_TOKEN.upstreamRelease.includes(lockBusiness.upstream.commit)) failures.push("business upstream release drift");
 

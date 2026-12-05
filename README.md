@@ -221,15 +221,15 @@ npm install @stealthbridge/sdk@next stellar-private-payments@0.5.0 \
 Serve `node_modules/stellar-private-payments/dist/circuits/` (proving artifacts) from your origin, and pass the deployment's `deployments.json` and `circuits.json` from the pinned upstream commit.
 
 ```ts
-import { createPrivateClient, isPrivateError } from "@stealthbridge/sdk/private";
+import { createPrivateClient, isPrivateError, TESTNET_POOLS, withStealthBridgePools } from "@stealthbridge/sdk/private";
 
 const client = createPrivateClient({
   network: "testnet",
   rpcUrl: "https://soroban-testnet.stellar.org",
   horizonUrl: "https://horizon-testnet.stellar.org",   // optional: public balances
   networkPassphrase: "Test SDF Network ; September 2015",
-  deployment,                                           // deployments.json
-  pools: { EURC: "CC3ON5MXB3BC6GIOUG55XKGZWOI6J7D62FROSO7ELUNPP6R2AQMJHLXZ" },
+  deployment: withStealthBridgePools(deployment),      // upstream deployments.json + our USDC pool
+  pools: TESTNET_POOLS,                                 // { XLM, EURC: upstream's pools, USDC: StealthBridge's }
   circuitsBaseUrl: "/spp/circuits/",
   circuitLock,                                          // circuits.json
   wallets: { walletConnect: { projectId, name, description, url, icons } },
@@ -249,6 +249,7 @@ const receipts = await client.receipts();               // each row says private
 
 | Topic | Behaviour |
 | --- | --- |
+| Assets | EURC and XLM through upstream's Testnet pools; USDC through StealthBridge's own Testnet pool (upstream has none): upstream's pool code on upstream's verifier and association sets, so one shielded address covers all three. `withStealthBridgePools` refuses a manifest that pool is not attached to. |
 | Wallets | One signer interface over Stellar Wallets Kit 2.8.0: Varial (formerly Freighter), xBull, LOBSTR, Albedo, Rabet, Hana, HOT, Klever, OneKey, Bitget, Ledger, Trezor, WalletConnect (needs `walletConnect` config; Testnet chain only). |
 | Shielded keys | At connect the wallet signs upstream's key-derivation message (SEP-53). If the signature verifies against the account, keys are derived from it: the same account gives the same keys in every SEP-53 wallet. Otherwise (Albedo, Rabet, Ledger, Trezor, or a non-compliant signature) the device holds an Ed25519 key, sealed with a non-extractable WebCrypto key in IndexedDB, that owns the notes while the wallet signs and pays. |
 | Backup | `backupKeys(passphrase)` returns an encrypted file (PBKDF2-SHA256 600k, AES-256-GCM). It is required for device keys; losing it loses the notes. `restoreKeys(file, passphrase)` on a new device, `forgetKeys()` to wipe keys, notes and receipts from this device. |

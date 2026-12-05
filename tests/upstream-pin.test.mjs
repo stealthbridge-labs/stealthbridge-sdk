@@ -52,3 +52,16 @@ test("a drifted pin is reported", () => {
   assert.ok(drift.some((d) => d.startsWith("npm version")));
   assert.ok(drift.some((d) => d.startsWith("provenance commit")));
 });
+
+test("StealthBridge's own pools (USDC) equal the lock's stealthbridgePools", async () => {
+  const { ownPoolDrift } = await import("../scripts/own-pool-drift.mjs");
+  const personal = lock.rails["personal-shielded-pool"];
+  assert.deepEqual(ownPoolDrift(personal, PERSONAL_SHIELDED_POOL), []);
+  assert.ok(PERSONAL_SHIELDED_POOL.stealthbridgePools.some((p) => p.asset.startsWith("USDC:")));
+  // Drift in any pinned field, or a pool only one side has, is reported.
+  const [c] = personal.stealthbridgePools.contracts;
+  const drifted = { ...personal, stealthbridgePools: { contracts: [{ ...c, deploymentLedger: c.deploymentLedger + 1, constructor: { ...c.constructor, verifier: "COTHER" } }] } };
+  const out = ownPoolDrift(drifted, PERSONAL_SHIELDED_POOL);
+  assert.ok(out.some((f) => /deploymentLedger/.test(f)) && out.some((f) => /verifier/.test(f)));
+  assert.match(ownPoolDrift({ ...personal, stealthbridgePools: { contracts: [] } }, PERSONAL_SHIELDED_POOL)[0], /SDK 1 vs lock 0/);
+});

@@ -47,6 +47,25 @@ const PERSONAL_POOLS: readonly PersonalPool[] = Object.freeze([
   { id: "CC3ON5MXB3BC6GIOUG55XKGZWOI6J7D62FROSO7ELUNPP6R2AQMJHLXZ", asset: "EURC:GB3Q6QDZYTHWT7E5PVS3W7FUT5GVAFC5KSZFFLPU25GO7VTC3NM2ZTVO", token: "CCUUDM434BMZMYWYDITHFXHDMIVTGGD6T2I5UKNX5BSLXLW7HVR4MCGZ", wasmSha256: "12f113fd0c65d9270b2b0d1f140228ceaa2534fa2f8da595336aa4db96848fa1", policy: "blocklist", globalViewKey: "off" },
 ].map((p) => Object.freeze(p as PersonalPool)));
 
+/**
+ * A Testnet pool StealthBridge deployed for an asset upstream has no pool for:
+ * upstream's pool WASM (same hash as its locked pools) attached to upstream's
+ * locked verifier, association-set trees, key registry and kdf domain, so one
+ * shielded identity and registration covers both. Mirrors
+ * `rails.personal-shielded-pool.stealthbridgePools` in the contracts lock.
+ */
+export interface StealthBridgePool extends PersonalPool {
+  readonly deploymentLedger: number;
+  readonly operator: "stealthbridge";
+  /** Upstream contracts bound in the pool's constructor; the deployment manifest must name the same. */
+  readonly attachedTo: { readonly verifier: string; readonly aspMembership: string; readonly aspNonMembership: string; readonly kdfDomain: string };
+}
+
+const STEALTHBRIDGE_POOLS: readonly StealthBridgePool[] = Object.freeze([
+  { id: "CAUNYGM7IKHPSSORJ2Z5WJMN27PWDTCXVLOWJIS4PVS7UXX3CF27O2QC", asset: "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5", token: "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA", wasmSha256: "12f113fd0c65d9270b2b0d1f140228ceaa2534fa2f8da595336aa4db96848fa1", policy: "blocklist", globalViewKey: "off", deploymentLedger: 6092041, operator: "stealthbridge",
+    attachedTo: Object.freeze({ verifier: "CAVJXXERGEV7NB2YHCY4JOGMS4XRLTCHMTS4AZ2FRKYGYRDFMPDDK3QN", aspMembership: "CC26UWXBC4R4BY6ZYVR4AEMO7B3GFFNACTP4INEFBYY6VBLHC6C5Z2IB", aspNonMembership: "CBXH44FMBAFG2BDW45PPGNSHDROBB3TBXHIP76VJRM6EOS5RMGPCBERJ", kdfDomain: "Nethermind" }) },
+].map((p) => Object.freeze(p as StealthBridgePool)));
+
 export const PERSONAL_SHIELDED_POOL = Object.freeze({
   rail: "personal-shielded-pool" as const,
   network: "testnet" as const,
@@ -55,6 +74,8 @@ export const PERSONAL_SHIELDED_POOL = Object.freeze({
   proofSystem: "Groth16/BN254 (Circom), Poseidon2",
   trustedSetup: "ceremony (small, best-effort multi-party)" as const,
   pools: PERSONAL_POOLS,
+  /** StealthBridge's own Testnet pools (USDC), on upstream's verifier and association sets. */
+  stealthbridgePools: STEALTHBRIDGE_POOLS,
   /** Verified by in-process evidence (stealthbridge-contracts integrations/evidence). */
   smartAccountAuthorization: Object.freeze({
     root: "pool.transact(proof, ext_data, sender)",
@@ -67,7 +88,7 @@ export const PERSONAL_SHIELDED_POOL = Object.freeze({
     "Trusted setup is a small, best-effort ceremony; upstream asks for a larger, decentralized one before mainnet.",
     "Upstream code unaudited; pools, admin and association sets operated by a third party.",
     "Durable note and event indexing beyond the ~7-day RPC event window not built.",
-    "Upstream test suite not yet re-run at the new pin, and no USDC pool on Testnet.",
+    "Upstream test suite not yet re-run at the new pin. The USDC pool is StealthBridge's own Testnet deployment (upstream has none); a production USDC pool is a Phase 5 decision.",
   ]),
   disclosure: Object.freeze<DisclosureModel[]>([
     { operation: "deposit", fields: { depositor: "public", amount: "public", time: "public", feePayer: "public", pool: "public", noteOwner: "hidden" },

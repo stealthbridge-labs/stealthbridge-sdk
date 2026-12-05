@@ -16,6 +16,7 @@ Notable user-visible SDK changes are recorded here. Versions follow [Semantic Ve
 - Upstream worker timeouts: background sync pauses during an operation; one retry while nothing has been signed; a proving timeout is `PROOF_FAILED` instead of `POOL_REFUSED`, and a wallet rejection reported as a failed result is `WALLET_REJECTED`.
 - Each Stellar Wallets Kit module loads on its own; a wallet that fails to load is dropped instead of failing `listWallets()`.
 - Same-account key vectors from upstream's CLI (Testnet), checked in the browser harness.
+- USDC: `TESTNET_POOLS` and `withStealthBridgePools(deployments)` add StealthBridge's Testnet USDC pool (`CAUNYGM7…`) to upstream's manifest; `PERSONAL_SHIELDED_POOL.stealthbridgePools` pins it, and the lock check covers `stealthbridgePools`.
 
 ### Changed
 

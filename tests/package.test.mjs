@@ -51,6 +51,8 @@ const expectedPackageFiles = [
   "dist/private/backup.js",
   "dist/private/client.d.ts",
   "dist/private/client.js",
+  "dist/private/deployment.d.ts",
+  "dist/private/deployment.js",
   "dist/private/device-key.d.ts",
   "dist/private/device-key.js",
   "dist/private/errors.d.ts",

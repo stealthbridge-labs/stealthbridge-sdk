@@ -11,3 +11,4 @@ export { formatShieldedAddress, parseRecipient } from "./address.js";
 export { UPSTREAM_VERSION, UPSTREAM_PIN } from "./upstream.js";
 export { PROVER_ISOLATION_HEADERS, proverEnvironment } from "./isolation.js";
 export type { ProverEnvironment } from "./isolation.js";
+export { TESTNET_POOLS, withStealthBridgePools } from "./deployment.js";
