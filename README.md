@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="assets/stealthbridge-logo.svg" alt="StealthBridge" width="520" />
+<img src="https://raw.githubusercontent.com/stealthbridge-labs/stealthbridge-sdk/main/assets/stealthbridge-logo.svg" alt="StealthBridge" width="520" />
 
 # StealthBridge SDK
 
 **TypeScript for private cross-border stablecoin payments on Stellar: the same code path the StealthBridge app uses, for developers and fintechs.**
 
-[Architecture](ARCHITECTURE.md) · [Privacy model](PRIVACY-MODEL.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Backend OpenAPI](specs/backend-openapi.v0.3.yaml)
+[Architecture](https://github.com/stealthbridge-labs/stealthbridge-sdk/blob/main/ARCHITECTURE.md) · [Privacy model](https://github.com/stealthbridge-labs/stealthbridge-sdk/blob/main/PRIVACY-MODEL.md) · [Changelog](https://github.com/stealthbridge-labs/stealthbridge-sdk/blob/main/CHANGELOG.md) · [Roadmap](https://github.com/stealthbridge-labs/stealthbridge-sdk/blob/main/ROADMAP.md) · [Backend OpenAPI](https://github.com/stealthbridge-labs/stealthbridge-sdk/blob/main/specs/backend-openapi.v0.3.yaml)
 
 ![TypeScript ESM](https://img.shields.io/badge/TypeScript-ESM-0f1c24)
 ![Runtime dependencies: 0](https://img.shields.io/badge/runtime%20dependencies-0-0d7867)
@@ -51,10 +51,10 @@ Keys, notes, witnesses and proofs never leave the device through this package.
 
 ## Status and versions
 
-| Version | Status |
-| --- | --- |
-| `0.4.0-next.1` (this branch) | Breaking prerelease after the confidential-payments reset, with `@stealthbridge/sdk/private`. Published to npm's `next` dist-tag by the tag-triggered release workflow (`sdk-v0.4.0-next.1`) once npm trusted publishing accepts it. |
-| `0.3.0` (npm `latest`) | Published before the reset. Contains the removed public-payment and corridor APIs; do not build new work on it. |
+| Version | npm dist-tag | Status |
+| --- | --- | --- |
+| `0.4.0-next.2` | `next` | Prerelease after the confidential-payments reset, with `@stealthbridge/sdk/private`. Published by the tag-triggered release workflow with npm provenance. |
+| `0.3.0` | `latest` | Published before the reset (MIT). Contains the removed public-payment and corridor APIs; do not build new work on it. |
 
 | Capability | Status |
 | --- | --- |
@@ -70,7 +70,7 @@ Everything targets **Stellar Testnet with test assets**. Mainnet is refused.
 ## Install
 
 ```bash
-npm install @stealthbridge/sdk@next   # after the 0.4 prerelease is published
+npm install @stealthbridge/sdk@next
 ```
 
 Requirements: Node 22+ or a modern browser. ESM only (`import`, no `require`). No runtime dependencies.
@@ -294,7 +294,7 @@ Browser end-to-end test and proving benchmark: `tests/browser/run.mjs` (local qu
 git clone https://github.com/stealthbridge-labs/stealthbridge-sdk
 cd stealthbridge-sdk
 npm ci --ignore-scripts
-npm run verify   # version check, generated API types, typecheck, build, 98 tests
+npm run verify   # version check, generated API types, typecheck, build, tests
 PRIVACY_LOCK_FILE=../stealthbridge-contracts/integrations/privacy-dependency-lock.v2.json node scripts/check-privacy-lock.mjs
 ```
 
@@ -306,13 +306,13 @@ PRIVACY_LOCK_FILE=../stealthbridge-contracts/integrations/privacy-dependency-loc
 | `npm run generate:api-types` / `check:api-types` | Regenerate / verify `src/generated/api-wire.ts` from `specs/backend-openapi.v0.3.yaml` (a byte-for-byte mirror of the backend's `api/openapi.yaml`) |
 | `node scripts/check-privacy-lock.mjs` | Compare pools, code hashes and per-network release with the contracts lock (CI reads it from GitHub) |
 
-Layout: `src/` (modules listed in [ARCHITECTURE.md](ARCHITECTURE.md)), `tests/` (node tests and consumer fixtures), `specs/` (pinned OpenAPI), `scripts/`.
+Layout: `src/` (modules listed in [ARCHITECTURE.md](https://github.com/stealthbridge-labs/stealthbridge-sdk/blob/main/ARCHITECTURE.md)), `tests/` (node tests and consumer fixtures), `specs/` (pinned OpenAPI), `scripts/`.
 
 ## Contributing, security, license
 
-- [CONTRIBUTING.md](CONTRIBUTING.md): checks and rules.
-- [SECURITY.md](SECURITY.md): report vulnerabilities privately through GitHub security advisories.
-- [Code of Conduct](CODE_OF_CONDUCT.md).
-- [Apache-2.0 license](LICENSE).
+- [CONTRIBUTING.md](https://github.com/stealthbridge-labs/stealthbridge-sdk/blob/main/CONTRIBUTING.md): checks and rules.
+- [SECURITY.md](https://github.com/stealthbridge-labs/stealthbridge-sdk/blob/main/SECURITY.md): report vulnerabilities privately through GitHub security advisories.
+- [Code of Conduct](https://github.com/stealthbridge-labs/stealthbridge-sdk/blob/main/CODE_OF_CONDUCT.md).
+- [Apache-2.0 license](https://github.com/stealthbridge-labs/stealthbridge-sdk/blob/main/LICENSE).
 
 Related: [Frontend](https://github.com/stealthbridge-labs/stealthbridge-frontend) · [Backend](https://github.com/stealthbridge-labs/stealthbridge-backend) · [Contracts](https://github.com/stealthbridge-labs/stealthbridge-contracts) · [Organisation](https://github.com/stealthbridge-labs)

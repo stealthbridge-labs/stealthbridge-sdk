@@ -2,6 +2,12 @@
 
 Notable user-visible SDK changes are recorded here. Versions follow [Semantic Versioning](https://semver.org/) once release publication is authorized.
 
+## 0.4.0-next.2 (prerelease, npm `next`)
+
+### Changed
+
+- The npm page is kept accurate: README links and the logo are absolute so they render on npmjs.com, the version table names each dist-tag, and package description and keywords describe private USDC and EURC payments. `tests/npm-metadata.test.mjs` fails the build when the README, CHANGELOG, licence or keywords drift from `package.json`.
+
 ## 0.4.0-next.1 (prerelease, npm `next`)
 
 ### Added
