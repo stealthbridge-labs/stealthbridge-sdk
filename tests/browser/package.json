@@ -4,6 +4,7 @@
   "type": "module",
   "description": "Browser E2E and proving benchmark for @stealthbridge/sdk/private against a local quickstart. Not part of npm test.",
   "dependencies": {
+    "@creit-tech/stellar-wallets-kit": "npm:@jsr/creit-tech__stellar-wallets-kit@2.8.0",
     "@stellar/stellar-sdk": "17.4.0",
     "playwright": "1.64.0",
     "stellar-private-payments": "0.5.0"

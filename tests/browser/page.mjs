@@ -1,6 +1,6 @@
 // Runs inside the browser. Bundled by run.mjs with esbuild; the upstream
 // client stays unbundled (import map) so its workers and WASM resolve.
-import { createPrivateClient, MemoryKeyStore } from "../../dist/private/index.js";
+import { createPrivateClient } from "../../dist/private/index.js";
 
 const Sdk = globalThis.StellarSdk;
 
@@ -33,35 +33,57 @@ function withoutSignMessage(signer) {
   return rest;
 }
 
+function makeClient(setup) {
+  return createPrivateClient({
+    network: "testnet",
+    rpcUrl: new URL("/rpc", location.href).href,
+    networkPassphrase: setup.networkPassphrase,
+    deployment: setup.deployment,
+    pools: { XLM: setup.pool },
+    circuitsBaseUrl: new URL("/node_modules/stellar-private-payments/dist/circuits/", location.href).href,
+    circuitLock: setup.circuitLock,
+  });
+}
+
 window.harness = {
+  create(setup) {
+    window.client ??= makeClient(setup);
+  },
   async connect({ secret, deviceKey = false, setup }) {
-    const client = createPrivateClient({
-      network: "testnet",
-      rpcUrl: new URL("/rpc", location.href).href,
-      networkPassphrase: setup.networkPassphrase,
-      deployment: setup.deployment,
-      pools: { XLM: setup.pool },
-      circuitsBaseUrl: new URL("/node_modules/stellar-private-payments/dist/circuits/", location.href).href,
-      circuitLock: setup.circuitLock,
-      keyStore: new MemoryKeyStore(),
-    });
+    window.client ??= makeClient(setup);
+    const client = window.client;
     const signer = keypairSigner(secret, setup.networkPassphrase);
     const t0 = performance.now();
     const caps = await client.connectSigner(deviceKey ? "albedo" : "varial", deviceKey ? withoutSignMessage(signer) : signer);
-    window.client = client;
     return { caps, connectMs: performance.now() - t0, isolated: globalThis.crossOriginIsolated, prover: client.proverInfo() };
   },
+  async backupText(passphrase) { return (await window.client.backupKeys(passphrase)).text(); },
+  async restore(text, passphrase) { await window.client.restoreKeys(new Blob([text]), passphrase); },
   async op(name, ...args) {
     const stages = [];
     let proveStart = null, proveEnd = null;
     const t0 = performance.now();
     const onProgress = (e) => {
+      if (e.stage !== "proving") console.info(`[progress] ${name} ${JSON.stringify(e)}`);
       stages.push({ ...e, at: Math.round(performance.now() - t0) });
       if (e.stage === "proving" && proveStart === null) proveStart = performance.now();
       if (e.stage !== "proving" && proveStart !== null && proveEnd === null) proveEnd = performance.now();
     };
-    const receipt = await window.client[name](...args, { onProgress });
-    return { receipt, totalMs: performance.now() - t0, provingMs: proveStart === null ? null : (proveEnd ?? performance.now()) - proveStart, stages };
+    // Time proving from upstream's own events: "prove" until its next stage
+    // (sync_wait, simulate, sign, submit), so indexer waits are not counted.
+    let rawStart = null, rawProving = 0;
+    const raw = (ev) => {
+      const stage = ev.detail?.stage;
+      if (stage === "prove") rawStart ??= performance.now();
+      else if (rawStart !== null) { rawProving += performance.now() - rawStart; rawStart = null; }
+    };
+    addEventListener("stellar-private-payments:tx-progress", raw);
+    let receipt;
+    try { receipt = await window.client[name](...args, { onProgress }); }
+    finally { removeEventListener("stellar-private-payments:tx-progress", raw); }
+    if (rawStart !== null) rawProving += performance.now() - rawStart;
+    return { receipt, totalMs: performance.now() - t0, provingMs: proveStart === null ? null : rawProving,
+      appProvingMs: proveStart === null ? null : (proveEnd ?? performance.now()) - proveStart, stages };
   },
   async call(name, ...args) { return window.client[name](...args); },
   async walletProbe(walletOrigin) {
@@ -79,7 +101,12 @@ window.harness = {
       addEventListener("message", (e) => { if (e.data?.wallet === "iframe-loaded") { clearTimeout(t); r(true); } });
       document.body.append(frame);
     });
-    return { popupReply, iframeLoaded, popupOpened: !!popup };
+    const imageLoaded = await new Promise((r) => {
+      const img = new Image();
+      img.onload = () => r(true); img.onerror = () => r(false);
+      img.src = walletOrigin + "/icon.svg";
+    });
+    return { popupReply, iframeLoaded, imageLoaded, popupOpened: !!popup };
   },
 };
 document.title = "ready";
