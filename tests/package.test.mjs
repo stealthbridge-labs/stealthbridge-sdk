@@ -57,6 +57,8 @@ const expectedPackageFiles = [
   "dist/private/errors.js",
   "dist/private/index.d.ts",
   "dist/private/index.js",
+  "dist/private/isolation.d.ts",
+  "dist/private/isolation.js",
   "dist/private/keystore.d.ts",
   "dist/private/keystore.js",
   "dist/private/sep53.d.ts",
