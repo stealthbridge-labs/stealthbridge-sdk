@@ -65,7 +65,7 @@ test("no PRF: device seed, backup required before deployment, and the backup hol
   const rpc = async () => { throw new Error("no network expected"); };
   await assert.rejects(deployPasskeyAccount(record, { guardian, rpc, relay: async () => ({}), keyStore: store }), (e) => isPrivateError(e, "BACKUP_REQUIRED"));
   const blob = await backupPasskeyKeys(record, "correct horse battery staple", store);
-  const payload = await decryptBackup(await blob.text(), "correct horse battery staple");
+  const payload = await decryptBackup(await blob.text(), "correct horse battery staple", { networkPassphrase: P.networkPassphrase, purposes: ["passkey-account-keys"] });
   assert.equal(payload.keySource, "passkey-device-seed");
   assert.equal(payload.wallet, record.address);
   assert.equal(payload.owner, record.shieldedOwner);

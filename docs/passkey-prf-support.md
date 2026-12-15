@@ -48,7 +48,7 @@ Third-party passkey managers (they replace the platform one when the user picks 
 The fallback is what the SDK already does for wallets without SEP-53 `signMessage`:
 - generate a random device Ed25519 seed (`newDeviceSeed`);
 - seal it with AES-256-GCM under a non-extractable WebCrypto key in IndexedDB (`src/private/keystore.ts`);
-- **require a passphrase-protected backup file** before the first deposit (`src/private/backup.ts`, PBKDF2-SHA256 600k + AES-256-GCM).
+- **require a passphrase-protected backup file** before the first deposit (`src/private/backup.ts`, Argon2id 64 MiB + AES-256-GCM; PRIVACY-MODEL.md "Key handling" has the full scheme, salt and HKDF context).
 
 The passkey still controls the account. Only the shielded-key seed is device-held.
 

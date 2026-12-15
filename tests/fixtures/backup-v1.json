@@ -1,0 +1,13 @@
+{
+  "note": "TEST ONLY: a version 1 backup file (PBKDF2-SHA256 600k + AES-256-GCM) written by @stealthbridge/sdk 0.4.0-next.8 (21e7f8b) before the Argon2id format. Restores must keep reading it.",
+  "passphrase": "TEST ONLY legacy v1 passphrase",
+  "payload": {
+    "owner": "GAQVF6GRTN4R2JCFGJBOCXZOVNWLPT72PNVF5UYAS6LA4BUYQHNRET46",
+    "wallet": "GDFLUSBRWIWHOSDHCK7CQKPTSOO5FB4UBJJEQMJQLVJKIPLCKSMVDHIT",
+    "keySource": "device-key",
+    "deviceSeed": "QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI=",
+    "databaseKey": "JCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQ=",
+    "createdAt": "2026-12-01T00:00:00.000Z"
+  },
+  "file": "{\"kind\":\"stealthbridge-shielded-keys\",\"version\":1,\"kdf\":{\"name\":\"PBKDF2\",\"hash\":\"SHA-256\",\"iterations\":600000,\"salt\":\"2KDmSpF3QJUIrxUkaKv81g==\"},\"cipher\":{\"name\":\"AES-GCM\",\"iv\":\"397ECbXzzpGC5OIS\"},\"ciphertext\":\"gYVD/ar1FR53iKiH5jfFUqTbzvNj+3Hw2wtbs5+FL5TtWrQtwSX/4rbygTsElX7/35yhPdSwWQMteuClurXY3xKxnbr/9aR8f2f+BJc1LqGdFGJWPC8D2rfXIyxMhql7VkHHH+fZuNg7Ex3NaoKMUf499tzHr4KRIaplts0mq5EfKam8iFCOTbAiJP2+VMWrawco1PHAO3aCF+AEoCH0irSH/G3w9L6QTbQdcPE9x75o5eAz0lZ+QLBAoDVsXh5scEj7AY3swwxKr9eTp01x9lou6A07QwsfcHwLCQ+3axeWHICLC0Kf6j3qGP5da47m9QNmHVbZAmTsM33Ng+wWulW8XRRppyorU/+tOyFDIz3NNVrlzCQKpwHOcczV4aI6gzwWsJDz/x4fLXRxFH10PlDwgLX3B9kVYlyx4TrjDfltyAP4KIuUUSQbauwa786Xwg==\"}"
+}

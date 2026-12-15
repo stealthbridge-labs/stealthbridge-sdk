@@ -1,6 +1,7 @@
 // `@stealthbridge/sdk/private` is a browser entry: its whole module graph may
-// import only its own files and the two optional peer dependencies, and must
-// not touch Node builtins, process.env or the server-side API client.
+// import only its own files, the two optional peer dependencies and the
+// reviewed runtime dependencies below (exact specifiers, exact versions), and
+// must not touch Node builtins, process.env or the server-side API client.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -11,6 +12,23 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const pkg = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
 const PEERS = Object.keys(pkg.peerDependencies);
 const SPECIFIER = /(?:from\s*|import\s*\(\s*)"([^"]+)"/g;
+// Argon2id for the key backup file (PRIVACY-MODEL.md, "Key handling"). Pure JS, no WebAssembly.
+const REVIEWED = { "@noble/hashes/argon2.js": { pkg: "@noble/hashes", version: "2.5.0" } };
+const allowed = (spec) => PEERS.some((p) => spec === p || spec.startsWith(`${p}/`)) || spec in REVIEWED;
+
+test("runtime dependencies are exactly the reviewed ones, pinned, and their graph is browser-only", async () => {
+  const want = Object.fromEntries(Object.values(REVIEWED).map((r) => [r.pkg, r.version]));
+  assert.deepEqual(pkg.dependencies ?? {}, want, "a runtime dependency must be reviewed and pinned to an exact version");
+  for (const [spec, { pkg: name, version }] of Object.entries(REVIEWED)) {
+    const dir = path.join(root, "node_modules", name);
+    assert.equal(JSON.parse(await readFile(path.join(dir, "package.json"), "utf8")).version, version);
+    const files = await graph(path.join(dir, spec.slice(name.length + 1)));
+    for (const [file, source] of files) {
+      for (const [, s] of source.matchAll(SPECIFIER)) assert.ok(s.startsWith("."), `${path.relative(root, file)} imports ${s}`);
+      assert.doesNotMatch(source, /\bnode:|\bprocess\.env\b|\brequire\(|WebAssembly/, `${path.relative(root, file)} uses Node-only APIs or WebAssembly`);
+    }
+  }
+});
 
 async function graph(entry) {
   const seen = new Map();
@@ -35,7 +53,7 @@ test("the private entry is exported with types, and its graph is browser-only", 
     const rel = path.relative(root, file);
     for (const [, spec] of source.matchAll(SPECIFIER)) {
       if (spec.startsWith(".")) continue;
-      assert.ok(PEERS.some((p) => spec === p || spec.startsWith(`${p}/`)), `${rel} imports ${spec}, which is not an optional peer`);
+      assert.ok(allowed(spec), `${rel} imports ${spec}, which is not an optional peer or a reviewed dependency`);
     }
     assert.doesNotMatch(source, /\bnode:|\bprocess\.env\b|\brequire\(/, `${rel} uses Node-only APIs`);
     // The backend API client (HMAC/BFF, fetch to the StealthBridge API) is not part of the browser entry.
@@ -65,7 +83,7 @@ test("the passkey entry is exported with types, and its graph is browser-only", 
     const rel = path.relative(root, file);
     for (const [, spec] of source.matchAll(SPECIFIER)) {
       if (spec.startsWith(".")) continue;
-      assert.ok(PEERS.some((p) => spec === p || spec.startsWith(`${p}/`)), `${rel} imports ${spec}, which is not an optional peer`);
+      assert.ok(allowed(spec), `${rel} imports ${spec}, which is not an optional peer or a reviewed dependency`);
     }
     assert.doesNotMatch(source, /\bnode:|\bprocess\.env\b|\brequire\(/, `${rel} uses Node-only APIs`);
     assert.ok(!["dist/client.js", "dist/index.js"].includes(rel), `${rel} is server/API code reached from the passkey entry`);

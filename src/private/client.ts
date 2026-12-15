@@ -373,15 +373,18 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
   async function openUpstream(m: UpstreamModule, t: Target): Promise<{ storage: UpstreamStorage; client: UpstreamClient }> {
     const { key, created } = await databaseKey();
     const directory = t.storageDirectory ? await upstreamDirectory(t.storageDirectory) : undefined;
+    // Upstream copies the key and wipes its copy (0.5.0 `openStorage`); ours is wiped once the database is open.
     const open = (createNew: boolean) => m.Storage.open({
-      keyProvider: () => key.slice(), createNew, ...(t.storageWorkerUrl ? { workerUrl: t.storageWorkerUrl } : {}),
+      keyProvider: () => key, createNew, ...(t.storageWorkerUrl ? { workerUrl: t.storageWorkerUrl } : {}),
       ...(directory ? { directory } : {}),
     });
     let storage: UpstreamStorage;
-    try { storage = await open(created); } catch (e) {
-      if (created) throw e;
-      storage = await open(true); // key kept but this device's database is gone: start an empty one
-    }
+    try {
+      try { storage = await open(created); } catch (e) {
+        if (created) throw e;
+        storage = await open(true); // key kept but this device's database is gone: start an empty one
+      }
+    } finally { key.fill(0); }
     // Upstream takes one RPC URL: give it the first healthy one on our network.
     const rpcUrl = rpcPool.urls.length > 1 ? await rpcPool.pickHealthy() : config.rpcUrl;
     const contractConfig = { ...t.deployment, rpcUrl, networkPassphrase: config.networkPassphrase };
@@ -1074,27 +1077,36 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
       if (!db) throw new PrivateError("KEYS_MISSING", "No keys on this device.");
       const payload: BackupPayload = { owner: s.owner, wallet: s.wallet.address, keySource: s.caps.keySource,
         databaseKey: toBase64(db), createdAt: new Date().toISOString() };
+      db.fill(0);
       if (s.device) {
         const seed = await openSecret(store, `device-seed:${s.wallet.address}`);
         if (!seed) throw new PrivateError("KEYS_MISSING", "The device key is missing.");
         payload.deviceSeed = toBase64(seed);
+        seed.fill(0);
       }
-      const text = await encryptBackup(payload, passphrase);
+      const text = await encryptBackup(payload, passphrase, {
+        networkPassphrase: config.networkPassphrase, purpose: s.passkey ? "passkey-account-keys" : "wallet-keys",
+      });
       await store.put("last-backup-at", payload.createdAt);
       if (s.passkey) await store.put(`passkey-backup:${s.wallet.address}`, payload.createdAt);
       return new Blob([text], { type: "application/json" });
     },
 
     async restoreKeys(file, passphrase) {
-      const payload = await decryptBackup(await file.text(), passphrase);
+      // Either purpose: a passkey account's backup restores here too (same store keys).
+      const payload = await decryptBackup(await file.text(), passphrase, { networkPassphrase: config.networkPassphrase });
       const b64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
       if (payload.deviceSeed) {
         const seed = b64(payload.deviceSeed);
-        const id = await deviceIdentity(seed);
-        if (id.address !== payload.owner) throw new PrivateError("INVALID_INPUT", "The backup file is inconsistent.");
-        await sealSecret(store, `device-seed:${payload.wallet}`, seed);
+        try {
+          const id = await deviceIdentity(seed);
+          if (id.address !== payload.owner) throw new PrivateError("INVALID_INPUT", "The backup file is inconsistent.");
+          await sealSecret(store, `device-seed:${payload.wallet}`, seed);
+        } finally { seed.fill(0); }
       }
-      if (!(await openSecret(store, "db-key"))) await sealSecret(store, "db-key", b64(payload.databaseKey));
+      const held = await openSecret(store, "db-key");
+      if (held) held.fill(0);
+      else { const db = b64(payload.databaseKey); await sealSecret(store, "db-key", db); db.fill(0); }
       await store.put("last-backup-at", payload.createdAt);
     },
 

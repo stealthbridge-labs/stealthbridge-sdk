@@ -19,7 +19,10 @@ const packageJson = JSON.parse(
 assert.equal(packageJson.name, "@stealthbridge/sdk");
 assert.match(packageJson.version, /^0\.4\.0(?:-[0-9A-Za-z.-]+)?$/);
 assert.equal(packageJson.exports["."].import, "./dist/index.js");
-assert.equal(packageJson.dependencies, undefined);
+// The only runtime dependency: Argon2id for key backups, reviewed and pinned exactly (PRIVACY-MODEL.md, "Key handling").
+assert.deepEqual(packageJson.dependencies, { "@noble/hashes": "2.5.0" });
+const argon2 = await realpath(fileURLToPath(import.meta.resolve("@noble/hashes/argon2.js")));
+assert.ok(argon2.startsWith(`${fixtureRoot}${path.sep}node_modules${path.sep}`), "@noble/hashes resolves from the consumer's lockfile install");
 
 const sdk = await import(resolvedEntry);
 assert.match(sdk.SDK_VERSION, /^0\.4\.0(?:-[0-9A-Za-z.-]+)?$/);

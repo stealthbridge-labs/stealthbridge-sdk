@@ -69,14 +69,15 @@ test("sealed secrets round-trip and never appear in plaintext in the store", asy
 test("backup file: passphrase round trip; wrong passphrase, edits and short passphrases fail", async () => {
   const payload = { owner: ADDRESS, wallet: ADDRESS, keySource: "device-key", deviceSeed: toBase64(SEED),
     databaseKey: toBase64(new Uint8Array(32).fill(7)), createdAt: "2026-12-01T00:00:00.000Z" };
-  const text = await encryptBackup(payload, "correct horse battery staple");
+  const ctx = { networkPassphrase: TESTNET, purpose: "wallet-keys" };
+  const text = await encryptBackup(payload, "correct horse battery staple", ctx);
   assert.ok(!text.includes(payload.deviceSeed));
-  assert.deepEqual(await decryptBackup(text, "correct horse battery staple"), payload);
-  await assert.rejects(decryptBackup(text, "wrong passphrase!!"), (e) => e.code === "INVALID_INPUT");
-  const edited = JSON.parse(text); edited.kdf.iterations = 600001;
-  await assert.rejects(decryptBackup(JSON.stringify(edited), "correct horse battery staple"), (e) => e.code === "INVALID_INPUT");
-  await assert.rejects(encryptBackup(payload, "short"), (e) => e.code === "INVALID_INPUT");
-  await assert.rejects(decryptBackup("{}", "correct horse battery staple"), (e) => e.code === "INVALID_INPUT");
+  assert.deepEqual(await decryptBackup(text, "correct horse battery staple", ctx), payload);
+  await assert.rejects(decryptBackup(text, "wrong passphrase!!", ctx), (e) => e.code === "INVALID_INPUT");
+  const edited = JSON.parse(text); edited.kdf.iterations = 4;
+  await assert.rejects(decryptBackup(JSON.stringify(edited), "correct horse battery staple", ctx), (e) => e.code === "INVALID_INPUT");
+  await assert.rejects(encryptBackup(payload, "short", ctx), (e) => e.code === "INVALID_INPUT");
+  await assert.rejects(decryptBackup("{}", "correct horse battery staple", ctx), (e) => e.code === "INVALID_INPUT");
 });
 
 test("amounts are exact decimal strings, never floats", () => {

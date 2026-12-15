@@ -116,7 +116,9 @@ const budgets = {
   // Measured 107,190 B after adding the passkey account entry (@stealthbridge/sdk/passkey, E1).
   // Measured 114,227 B after passkey rotation, restore after rotation and backup restore (E1, #43).
   // Measured 129,899 B after the pinned upstream artifact manifest and verified loader (C2, #48).
-  packedBytes: 133_000,
+  // Measured 134,172 B after the versioned Argon2id backup format and keystore hardening (C3, #49);
+  // Argon2id itself is the @noble/hashes dependency, not packed here.
+  packedBytes: 137_000,
   // Reviewed observation-health .js and .d.ts add 2,841 bytes over v0.2.
   // Additional typed platform capability validators remain dependency-free.
   // Preserve a bounded size budget with reviewed headroom.
@@ -146,7 +148,8 @@ const budgets = {
   // Measured 376,130 B after adding the passkey account entry (@stealthbridge/sdk/passkey, E1).
   // Measured 404,503 B after passkey rotation, restore after rotation and backup restore (E1, #43).
   // Measured 451,160 B after the pinned upstream artifact manifest (69 sha256 entries + circuits.json) and verified loader (C2, #48).
-  unpackedBytes: 460_000,
+  // Measured 464,668 B after the versioned Argon2id backup format and keystore hardening (C3, #49).
+  unpackedBytes: 472_000,
   // Reviewed 22,718-byte full bundle after restoring read-only governance and platform clients.
   // Allow bounded headroom, not a blanket removal of browser-size limits.
   // 25,755 measured after adding strictly validated, dependency-free governance snapshot.

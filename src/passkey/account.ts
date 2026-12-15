@@ -358,7 +358,8 @@ export async function backupPasskeyKeys(record: PasskeyAccountRecord, passphrase
     deviceSeed: toB64(seed), databaseKey: toB64(db), createdAt: new Date().toISOString(),
   };
   seed.fill(0);
-  const text = await encryptBackup(payload, passphrase);
+  db.fill(0);
+  const text = await encryptBackup(payload, passphrase, { networkPassphrase: record.networkPassphrase, purpose: "passkey-account-keys" });
   await store.put(backupFlag(record.address), payload.createdAt);
   await store.put("last-backup-at", payload.createdAt);
   return new Blob([text], { type: "application/json" });
@@ -603,19 +604,24 @@ export interface PasskeyBackupInput {
 }
 
 /** Decrypt a backup and check it is `account`'s: the seed must give the owner it names. */
-async function keysFromBackup(backup: PasskeyBackupInput, account: string): Promise<{ seed: Uint8Array; owner: string; databaseKey: Uint8Array; keySource: string }> {
-  const payload = await decryptBackup(typeof backup.file === "string" ? backup.file : await backup.file.text(), backup.passphrase);
+async function keysFromBackup(backup: PasskeyBackupInput, account: string, networkPassphrase: string): Promise<{ seed: Uint8Array; owner: string; databaseKey: Uint8Array; keySource: string }> {
+  const payload = await decryptBackup(typeof backup.file === "string" ? backup.file : await backup.file.text(), backup.passphrase,
+    { networkPassphrase, purposes: ["passkey-account-keys"] });
   if (payload.wallet !== account) throw new PrivateError("ACCOUNT_MISMATCH", "This backup file is for another account. Nothing was changed.");
   if (!payload.deviceSeed) throw new PrivateError("INVALID_INPUT", "This backup file has no device keys.");
   const seed = fromB64(payload.deviceSeed);
-  if ((await deviceIdentity(seed)).address !== payload.owner) throw new PrivateError("INVALID_INPUT", "The backup file is inconsistent.");
+  if ((await deviceIdentity(seed)).address !== payload.owner) { seed.fill(0); throw new PrivateError("INVALID_INPUT", "The backup file is inconsistent."); }
   return { seed, owner: payload.owner, databaseKey: fromB64(payload.databaseKey), keySource: payload.keySource };
 }
 
 /** Seal the seed for `account`; keep this device's note database key, or take the backup's when there is none. */
 async function storeKeys(store: KeyStore, account: string, seed: Uint8Array, databaseKey?: Uint8Array): Promise<void> {
   await sealSecret(store, seedKey(account), seed);
-  if (databaseKey && !(await openSecret(store, "db-key"))) await sealSecret(store, "db-key", databaseKey);
+  if (databaseKey) {
+    const held = await openSecret(store, "db-key");
+    if (held) held.fill(0); else await sealSecret(store, "db-key", databaseKey);
+    databaseKey.fill(0);
+  }
   else await ensureDatabaseKey(store);
 }
 
@@ -630,9 +636,9 @@ async function storeKeys(store: KeyStore, account: string, seed: Uint8Array, dat
 export async function restorePasskeyBackup(record: PasskeyAccountRecord, backup: PasskeyBackupInput, o: { keyStore?: KeyStore } = {}): Promise<PasskeyAccountRecord> {
   assertTestnet(PERSONAL_PASSKEY_TESTNET, record.networkPassphrase);
   const store = o.keyStore ?? new IndexedDbKeyStore();
-  const k = await keysFromBackup(backup, record.address);
+  const k = await keysFromBackup(backup, record.address, record.networkPassphrase);
   if (k.owner !== record.shieldedOwner) {
-    k.seed.fill(0);
+    k.seed.fill(0); k.databaseKey.fill(0);
     throw new PrivateError("ACCOUNT_MISMATCH", "This backup holds other private keys than this account's. Nothing was changed.");
   }
   await storeKeys(store, record.address, k.seed, k.databaseKey);
@@ -708,7 +714,7 @@ export async function restorePasskeyAccount(o: RestorePasskeyAccountOptions): Pr
     let keySource: PasskeyKeySource;
     let shieldedOwner: string;
     if (o.backup) {
-      const k = await keysFromBackup(o.backup, address);
+      const k = await keysFromBackup(o.backup, address, profile.networkPassphrase);
       keySource = !rotated && k.keySource === "passkey-prf" ? "passkey-prf" : "passkey-device-seed";
       shieldedOwner = k.owner;
       await storeKeys(store, address, k.seed, k.databaseKey);
@@ -941,7 +947,7 @@ export async function replacePasskey(target: PasskeyAccountRecord | { account: s
   let seed = await openSecret(store, seedKey(account));
   let fromBackup: Awaited<ReturnType<typeof keysFromBackup>> | null = null;
   if (o.backup) {
-    fromBackup = await keysFromBackup(o.backup, account);
+    fromBackup = await keysFromBackup(o.backup, account, profile.networkPassphrase);
     if (seed && (await deviceIdentity(seed)).address !== fromBackup.owner) throw new PrivateError("ACCOUNT_MISMATCH", "This backup holds other private keys than this device's. Nothing was changed.");
     seed?.fill(0);
     seed = fromBackup.seed;
