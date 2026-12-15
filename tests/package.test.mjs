@@ -206,7 +206,7 @@ async function installFixture(name) {
   await cp(path.join(fixtures, name), destination, { recursive: true });
   run("npm", [
     "install",
-    "--offline",
+    "--prefer-offline",
     "--ignore-scripts",
     "--no-audit",
     "--no-fund",
@@ -467,7 +467,7 @@ describe("published package contract", { concurrency: false }, () => {
       await cp(path.join(fixtures, "node-esm"), rcNodeConsumer, { recursive: true });
       run("npm", [
         "install",
-        "--offline",
+        "--prefer-offline",
         "--ignore-scripts",
         "--no-audit",
         "--no-fund",
