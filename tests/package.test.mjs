@@ -151,7 +151,8 @@ const budgets = {
   // Measured 404,503 B after passkey rotation, restore after rotation and backup restore (E1, #43).
   // Measured 451,160 B after the pinned upstream artifact manifest (69 sha256 entries + circuits.json) and verified loader (C2, #48).
   // Measured 464,668 B after the versioned Argon2id backup format and keystore hardening (C3, #49).
-  unpackedBytes: 472_000,
+  // Measured 472,200 B unpacked at 0.4.0 (generated CHANGELOG + README release notes).
+  unpackedBytes: 480_000,
   // Reviewed 22,718-byte full bundle after restoring read-only governance and platform clients.
   // Allow bounded headroom, not a blanket removal of browser-size limits.
   // 25,755 measured after adding strictly validated, dependency-free governance snapshot.

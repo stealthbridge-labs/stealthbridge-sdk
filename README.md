@@ -53,10 +53,11 @@ Keys, notes, witnesses and proofs never leave the device through this package.
 
 | Version | npm dist-tag | Status |
 | --- | --- | --- |
+| `0.4.0` | `latest` | First release after the confidential-payments reset: `@stealthbridge/sdk/private` (private payments, Testnet) and `@stealthbridge/sdk/passkey` (personal passkey account). Published by the tag-triggered release workflow with npm provenance. Fixes from the independent security review ship as `0.4.x`. |
 | `0.4.0-next.8` | `next` (retired) | Last prerelease on the retired `next` channel, after the confidential-payments reset, with `@stealthbridge/sdk/private` and `@stealthbridge/sdk/passkey` (adds the personal passkey account). Published by the tag-triggered release workflow with npm provenance. |
-| `0.3.0` | `latest` until 0.4.0 | Published before the reset (MIT); deprecated. Contains the removed public-payment and corridor APIs; do not build new work on it. |
+| `0.3.0` | — | Published before the reset (MIT); deprecated. Contains the removed public-payment and corridor APIs; do not build new work on it. |
 
-`0.4.0` goes to `latest` after the SDK part of the independent security review. Releases follow [CONTRIBUTING.md › Versions and releases](https://github.com/stealthbridge-labs/stealthbridge-sdk/blob/main/CONTRIBUTING.md#versions-and-releases): stable versions on `latest`, rare `-beta.N` builds on `beta`.
+`0.4.0` was released before the independent security review finished (owner decision, 2026-12-16); review fixes follow as `0.4.x`. Releases follow [CONTRIBUTING.md › Versions and releases](https://github.com/stealthbridge-labs/stealthbridge-sdk/blob/main/CONTRIBUTING.md#versions-and-releases): stable versions on `latest`, rare `-beta.N` builds on `beta`.
 
 | Capability | Status |
 | --- | --- |
@@ -65,14 +66,14 @@ Keys, notes, witnesses and proofs never leave the device through this package.
 | Address and amount helpers | **Available** |
 | Signed-in account clients (through the app's BFF) | **Available** |
 | OpenZeppelin passkey-account helpers | **Available**, used from Phase 1b |
-| Private payments: wallets, shielded keys, shield / send / scan / withdraw, receipts, key backup | **Prerelease** (`@stealthbridge/sdk/private`, Testnet) |
+| Private payments: wallets, shielded keys, shield / send / scan / withdraw, receipts, key backup | **Released, Testnet only** (`@stealthbridge/sdk/private`; upstream pool code unaudited) |
 
 Everything targets **Stellar Testnet with test assets**. Mainnet is refused.
 
 ## Install
 
 ```bash
-npm install @stealthbridge/sdk@next
+npm install @stealthbridge/sdk
 ```
 
 Requirements: Node 22+ or a modern browser. ESM only (`import`, no `require`). No runtime dependencies.
@@ -245,7 +246,7 @@ Install the two optional peer dependencies the module loads on first use:
 
 ```bash
 echo "@jsr:registry=https://npm.jsr.io" >> .npmrc
-npm install @stealthbridge/sdk@next stellar-private-payments@0.5.0 \
+npm install @stealthbridge/sdk stellar-private-payments@0.5.0 \
   @creit-tech/stellar-wallets-kit@npm:@jsr/creit-tech__stellar-wallets-kit@2.8.0
 ```
 
