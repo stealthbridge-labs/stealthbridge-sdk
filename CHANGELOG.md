@@ -2,6 +2,57 @@
 
 Notable user-visible SDK changes are recorded here. Versions follow [Semantic Versioning](https://semver.org/) once release publication is authorized.
 
+## 0.4.0
+
+### Minor Changes
+
+- 341e451: Private payments and passkey accounts: key handling review and hardening (C3, #49). Existing keys, devices and backup files keep working.
+  
+  **Changed**
+  
+  - Key backups (`backupKeys`, `backupPasskeyKeys`) are written in format version 2: Argon2id (64 MiB, 3 passes, 4 lanes; RFC 9106's second recommended option) and AES-256-GCM, with the format version, network passphrase, purpose (`wallet-keys` / `passkey-account-keys`) and every parameter authenticated. The passphrase is NFC-normalised. Making or opening a backup now takes about a second on a laptop (a few seconds on a phone).
+  - Restoring reads version 1 (PBKDF2) files as before. A version 2 file for another network is refused; the passkey restore paths accept only passkey-account backups.
+  - New runtime dependency: `@noble/hashes` 2.5.0 (Argon2id, pure JavaScript, pinned exactly).
+  
+  **Fixed**
+  
+  - Secret byte arrays (device seed, note database key, backup plaintext, Argon2id output) are wiped after use; the note database key is no longer kept for the session after the database opens.
+  - A backup whose decrypted content fails to parse no longer surfaces the parser's message (which quotes the text).
+  
+  **Docs**
+  
+  - PRIVACY-MODEL.md "Key handling": SEP-53 derivation path (upstream's exact strings), device-key storage and what it does and doesn't protect against, passkey PRF salt and HKDF context, the backup format with measured costs, wiping limits, and test vectors checked by the tests.
+- 3c33153: Passkey accounts: accept a rotated passkey, restore after a rotation, restore a key backup.
+  
+  **Added**
+  
+  - Passkey accounts after a guardian rotation (`@stealthbridge/sdk/passkey`). The record names the account (address, guardian) apart from its current passkey: `PasskeyAccountRecord.rotated` (optional) marks a passkey the guardian put in place of the first one, whose credential no longer derives the address. `replacePasskey(record | { account }, { guardian, rpc, backup? })` creates the new passkey, has the guardian rotate it on-chain, reads it back and stores the updated record; it works from the account address alone on a new device after a lost passkey (with the backup file). `rotatePasskey` takes an optional `record` to update; `acceptRotatedPasskey` does that step alone.
+  - `restorePasskeyAccount` takes `account`, `guardian` and `backup`: a replacement passkey's user handle names the account, so it restores on a new device; `account` covers older replacement passkeys; `guardian` makes sure the account is the signed-in recovery wallet's. `restorePasskeyBackup(record, { file, passphrase })` restores a `backupPasskeyKeys` file into a passkey account on a device whose passkey can't recreate the shielded keys (no PRF there, or a replaced passkey). Same keys, so the same notes are found.
+  - `ACCOUNT_NOT_FOUND` (appended code): no account found for this passkey; give the address. `parsePasskeyUserHandle`, `PASSKEY_TESTNET_RPC_URL`.
+  
+  **Changed**
+  
+  - `PasskeyAccount.signAuthEntry` reads the account from Stellar before the passkey prompt: it refuses with `ACCOUNT_MISMATCH` unless this passkey is the account's current signer, and takes the context rule ids from the account's `profile()`. It uses the `rpc` given to `openPasskeyAccount` or to the call (the private client passes its own), else `PASSKEY_TESTNET_RPC_URL`. `readAccountProfile` also returns the rule ids; its `source` is optional.
+  - After a rotation the shielded keys stay the ones the notes belong to and become device-held (`keySource: "passkey-device-seed"`): a replacement passkey's PRF never recreates them, so keep the backup file. Shielded keys still come only from the first passkey's PRF output, the device seed or the backup file, never from on-chain data.
+  - `createPasskeyAccount` adds the account to `listPasskeyAccounts` straight away.
+- 18334dd: Private payments: before the first proof in a session, check that every configured pool (and the previous deployment's) still runs the code the privacy lock pins, in one `getLedgerEntries` call through the RPC failover pool. A mismatch, a missing instance or a pool the lock doesn't know refuses with the new `POOL_CODE_MISMATCH` code; nothing is proved or sent. Archived instances are a warning (`poolCodeStatus()`). New option `poolCode` (contract id → WASM sha256) for integrators' own pools; `false` skips the check (tests and local networks only).
+- 21e7f8b: Private payments: verify every file of the upstream proving client before it runs (C2, #48).
+  
+  **Added**
+  
+  - `upstreamBaseUrl` in `createPrivateClient`: where the pinned `stellar-private-payments` 0.5.0 package's `js/` and `dist/` are served. The SDK fetches the entry module, WebAssembly and workers itself, checks each against the sha256 and size pinned in the SDK, and runs only verified bytes (Blob URLs, WebAssembly passed as bytes, workers started from verified code). Circuit files upstream fetches are checked in the prover worker before upstream reads them; the circuit lock is the pinned `circuits.json`. Verified code is cached in Cache Storage under its sha256 and re-hashed on read.
+  - `ARTIFACT_MISMATCH` (appended code): a file differs from the pinned release; nothing was proved, signed or sent.
+  - `UPSTREAM_ARTIFACTS` (the manifest, generated by `scripts/upstream-artifacts.mjs` from the integrity-checked npm tarball and checked against the privacy lock in tests), `loadVerifiedUpstream`, `ARTIFACT_CACHE`.
+  
+  **Changed**
+  
+  - `circuitsBaseUrl` and `circuitLock` are optional with `upstreamBaseUrl` (defaults: its `dist/circuits/` and the pinned lock; any other lock is refused). Without `upstreamBaseUrl` they are still required and nothing is verified. With `upstreamBaseUrl`, `loadUpstream`, `proverWorkerUrl` and `storageWorkerUrl` are refused (`INVALID_INPUT`).
+  - Pages using `upstreamBaseUrl` need `blob:` in the Content-Security-Policy's `script-src`, `worker-src` and `connect-src`, and `'wasm-unsafe-eval'`.
+
+### Patch Changes
+
+- a2d98f8: Private payments: two tabs (or two concurrent calls) using a fresh device at once could each create the key that seals device secrets, leaving one secret sealed under a key that was then overwritten and unreadable (with it, the notes it protects). The key is now created once per store; `IndexedDbKeyStore` writes it atomically (`putIfAbsent`, optional on custom `KeyStore`s) (C3, #49).
+
 ## 0.4.0-next.8 (prerelease, npm `next`)
 
 ### Added
