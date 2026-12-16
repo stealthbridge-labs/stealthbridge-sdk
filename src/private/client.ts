@@ -12,6 +12,7 @@ import { deviceIdentity, newDeviceSeed, type DeviceIdentity } from "./device-key
 import { MoveIncompleteError, PrivateError, isPrivateError } from "./errors.js";
 import { IndexedDbKeyStore, openSecret, sealSecret, type KeyStore } from "./keystore.js";
 import { createRpcPool, rpcUrlList } from "./rpc-pool.js";
+import { checkPoolCode, lockedPoolCode, type PoolCodeStatus } from "./pool-code.js";
 import { decodeWalletSignature, keyDerivationMessage, toBase64, verifySep53 } from "./sep53.js";
 import type {
   Balances, DecimalAmount, MoveOptions, MoveReceipt, OperationOptions, PaymentKind, PrivateAsset, PrivateClient, ProgressEvent,
@@ -119,6 +120,13 @@ export interface PrivateClientConfig {
    * its own upstream client with its own storage directory.
    */
   previousDeployment?: PreviousDeploymentConfig;
+  /**
+   * The code each pool must run (contract id → WASM sha256), checked before
+   * the first proof in a session. Default: this SDK's privacy lock. Pools not
+   * in it must be listed here, or the check refuses (`POOL_CODE_MISMATCH`).
+   * `false` skips the check: only for tests and local networks.
+   */
+  poolCode?: Readonly<Record<string, string>> | false;
   /**
    * Load the upstream module yourself. Nothing it loads is verified by the
    * SDK: prefer `upstreamBaseUrl`. Test hook.
@@ -318,6 +326,21 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
 
   const rpcPool = createRpcPool(rpcUrlList(config.rpcUrl, config.rpcUrls), config.networkPassphrase);
   const rpc = <T,>(method: string, params: unknown): Promise<T> => rpcPool.call<T>(method, params);
+
+  // Pool code check (sdk#37): once per session, before the first proof; a
+  // failed check isn't cached so it can be retried.
+  let poolCheck: Promise<PoolCodeStatus[]> | null = null;
+  const configuredPools = () => [
+    ...Object.values(config.pools),
+    ...Object.values(config.previousDeployment?.pools ?? {}),
+  ].filter((id): id is string => typeof id === "string");
+  function ensurePoolCode(): Promise<PoolCodeStatus[]> {
+    if (config.poolCode === false) return Promise.resolve([]);
+    const expected = { ...lockedPoolCode(), ...(config.poolCode ?? {}) };
+    poolCheck ??= checkPoolCode((m, p) => rpcPool.call(m, p), configuredPools(), expected);
+    poolCheck.catch(() => { poolCheck = null; });
+    return poolCheck;
+  }
 
   /** Read the transaction back from the ledger; the only source of "confirmed". */
   async function confirmed(hash: string, signal?: AbortSignal): Promise<{ ledger: number; at: string }> {
@@ -668,6 +691,7 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
     if (opts.signal?.aborted) throw new PrivateError("INVALID_INPUT", "Cancelled.");
     const emit = (e: ProgressEvent) => { try { opts.onProgress?.(e); } catch { /* listener errors are the app's */ } };
     emit({ stage: "preparing" });
+    await ensurePoolCode();
     let proving: { start: number; timer: ReturnType<typeof setInterval> } | null = null;
     // Upstream stages seen in the current attempt: whether proving started,
     // and whether the transaction reached the wallet or the network.
@@ -949,6 +973,8 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
     },
 
     hideSenderAvailable: () => Boolean(config.relayUrl),
+
+    poolCodeStatus: () => ensurePoolCode().then((r) => r.map((x) => ({ pool: x.pool, state: x.state }))),
 
     async sync(opts) {
       const s = need();

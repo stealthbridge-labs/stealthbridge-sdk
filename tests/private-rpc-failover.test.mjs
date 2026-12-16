@@ -88,7 +88,7 @@ test("connect gives the upstream client the first healthy RPC on our network", a
     const client = createPrivateClient({
       network: "testnet", rpcUrl: "http://primary", rpcUrls: ["http://wrong", "http://fallback"], networkPassphrase: TESTNET,
       deployment: { network: "testnet", kdf_domain: "t", pools: [{ poolContractId: "CPOOL", tokenContractId: "CT", enabled: true, asset: { kind: "native" } }] },
-      pools: { XLM: "CPOOL" }, circuitsBaseUrl: "/c/", circuitLock: {}, keyStore: new MemoryKeyStore(), loadUpstream: async () => upstream,
+      pools: { XLM: "CPOOL" }, poolCode: false, circuitsBaseUrl: "/c/", circuitLock: {}, keyStore: new MemoryKeyStore(), loadUpstream: async () => upstream,
     });
     const refuse = async () => { throw new Error("unused"); };
     await client.connectSigner("albedo", { address: "GCFIRY65OQE7DFP5KLNS2PF2LVZMUZYJX4OZIEQ36N2IQANUB5XVYOJR", signTransaction: refuse, signAuthEntry: refuse });

@@ -31,7 +31,7 @@ function fakeUpstream({ gap, probeThrows = false }) {
 const config = (m, extra = {}) => ({
   network: "testnet", rpcUrl: "http://rpc.test", networkPassphrase: TESTNET,
   deployment: { network: "testnet", kdf_domain: "tests", pools: [{ poolContractId: "CPOOL", tokenContractId: "CTOKEN", enabled: true, asset: { kind: "native" } }] },
-  pools: { XLM: "CPOOL" }, circuitsBaseUrl: "/c/", circuitLock: {}, keyStore: new MemoryKeyStore(), loadUpstream: async () => m, ...extra,
+  pools: { XLM: "CPOOL" }, poolCode: false, circuitsBaseUrl: "/c/", circuitLock: {}, keyStore: new MemoryKeyStore(), loadUpstream: async () => m, ...extra,
 });
 const refuse = async () => { throw new Error("not used"); };
 const signer = { address: "GCFIRY65OQE7DFP5KLNS2PF2LVZMUZYJX4OZIEQ36N2IQANUB5XVYOJR", signTransaction: refuse, signAuthEntry: refuse };

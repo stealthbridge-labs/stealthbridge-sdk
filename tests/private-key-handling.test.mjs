@@ -37,7 +37,7 @@ test("the note database key handed to upstream is wiped once the database is ope
   const client = createPrivateClient({
     network: "testnet", rpcUrl: "http://rpc.test", networkPassphrase: TESTNET,
     deployment: { network: "testnet", kdf_domain: "tests", pools: [{ poolContractId: "CPOOL", tokenContractId: "CTOKEN", enabled: true, asset: { kind: "native" } }] },
-    pools: { XLM: "CPOOL" }, circuitsBaseUrl: "/c/", circuitLock: {}, keyStore: store, loadUpstream: async () => m,
+    pools: { XLM: "CPOOL" }, poolCode: false, circuitsBaseUrl: "/c/", circuitLock: {}, keyStore: store, loadUpstream: async () => m,
   });
   const refuse = async () => { throw new Error("not used"); };
   await client.connectSigner("albedo", { address: "GCFIRY65OQE7DFP5KLNS2PF2LVZMUZYJX4OZIEQ36N2IQANUB5XVYOJR", signTransaction: refuse, signAuthEntry: refuse });
@@ -132,7 +132,7 @@ test("a version 1 backup restores through the private client into a fresh device
   const store = new MemoryKeyStore();
   const client = createPrivateClient({
     network: "testnet", rpcUrl: "http://rpc.test", networkPassphrase: TESTNET,
-    deployment: { network: "testnet", kdf_domain: "tests", pools: [] }, pools: {}, circuitsBaseUrl: "/c/", circuitLock: {}, keyStore: store,
+    deployment: { network: "testnet", kdf_domain: "tests", pools: [] }, pools: {}, poolCode: false, circuitsBaseUrl: "/c/", circuitLock: {}, keyStore: store,
     loadUpstream: async () => { throw new Error("not needed"); },
   });
   await client.restoreKeys(new Blob([legacy.file]), legacy.passphrase);

@@ -88,7 +88,7 @@ test("shield, balances and withdraw in USDC go to the USDC pool", async () => {
   const client = createPrivateClient({
     network: "testnet", rpcUrl: "http://rpc.test", horizonUrl: "http://horizon.test", networkPassphrase: "Test SDF Network ; September 2015",
     deployment: withStealthBridgePools(upstream), pools: TESTNET_POOLS, circuitsBaseUrl: "/c/", circuitLock: {},
-    keyStore: new MemoryKeyStore(), loadUpstream: async () => m,
+    keyStore: new MemoryKeyStore(), poolCode: false, loadUpstream: async () => m,
   });
   const refuse = async () => { throw new Error("not used"); };
   const address = "GCFIRY65OQE7DFP5KLNS2PF2LVZMUZYJX4OZIEQ36N2IQANUB5XVYOJR";

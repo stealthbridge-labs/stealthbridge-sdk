@@ -101,7 +101,7 @@ async function setup({ accountRelayUrl = "/api/account/relay" } = {}) {
   const client = createPrivateClient({
     network: "testnet", rpcUrl: "http://rpc.test", networkPassphrase: TESTNET,
     deployment: { network: "testnet", kdf_domain: "tests", pools: [{ poolContractId: EURC.pool, tokenContractId: EURC.token, enabled: true, asset: { kind: "classic", code: "EURC", issuer: ISSUER } }] },
-    pools: { EURC: EURC.pool }, circuitsBaseUrl: "/c/", circuitLock: {}, keyStore: store, loadUpstream: async () => m,
+    pools: { EURC: EURC.pool }, poolCode: false, circuitsBaseUrl: "/c/", circuitLock: {}, keyStore: store, loadUpstream: async () => m,
     relayUrl: "/api/relay", ...(accountRelayUrl ? { accountRelayUrl } : {}),
   });
   const caps = await client.connectPasskey(pk);
@@ -191,7 +191,7 @@ test("a no-PRF device restores the backup into the passkey account: same shielde
   const client = createPrivateClient({
     network: "testnet", rpcUrl: "http://rpc.test", networkPassphrase: TESTNET,
     deployment: { network: "testnet", kdf_domain: "tests", pools: [{ poolContractId: EURC.pool, tokenContractId: EURC.token, enabled: true, asset: { kind: "classic", code: "EURC", issuer: ISSUER } }] },
-    pools: { EURC: EURC.pool }, circuitsBaseUrl: "/c/", circuitLock: {}, keyStore: storeB, loadUpstream: async () => m, relayUrl: "/api/relay",
+    pools: { EURC: EURC.pool }, poolCode: false, circuitsBaseUrl: "/c/", circuitLock: {}, keyStore: storeB, loadUpstream: async () => m, relayUrl: "/api/relay",
   });
   await client.connectPasskey(pk);
   assert.equal(log.accounts[0].userAddress, record.shieldedOwner, "keys derived from the restored seed");

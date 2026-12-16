@@ -223,9 +223,21 @@ export type PrivateErrorCode =
    * in this SDK, so it was not run or used. Nothing was proved, signed or sent.
    * Treat the server that served it as untrusted.
    */
-  | "ARTIFACT_MISMATCH";
+  | "ARTIFACT_MISMATCH"
+  /**
+   * A configured pool doesn't run the code this SDK's privacy lock pins (or the
+   * lock doesn't know it, or it isn't on the network), checked before the first
+   * proof in a session. Nothing was proved, signed or sent.
+   */
+  | "POOL_CODE_MISMATCH";
 
 export interface PrivateClient {
+  /**
+   * The configured pools' code check (run before the first proof): `ok`, or
+   * `archived` (same code, but the instance's TTL lapsed; a transaction
+   * restores it). Refuses with `POOL_CODE_MISMATCH` like the check itself.
+   */
+  poolCodeStatus(): Promise<Array<{ pool: string; state: "ok" | "archived" }>>;
   readonly network: StellarNetwork;
   listWallets(): Promise<WalletOption[]>;
   connect(walletId: WalletId): Promise<WalletCapabilities>;
