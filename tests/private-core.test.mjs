@@ -113,7 +113,7 @@ test("wallet table covers every agreed wallet id and marks the ones without sign
 test("the client refuses mainnet and pools outside the deployment", () => {
   const base = { network: "testnet", rpcUrl: "http://x", horizonUrl: "http://x", networkPassphrase: TESTNET,
     deployment: { network: "testnet", kdf_domain: "Nethermind", pools: [{ poolContractId: "CPOOL", tokenContractId: "CT", enabled: true, asset: { kind: "native" } }] },
-    pools: { EURC: "CPOOL" }, circuitsBaseUrl: "/c/", circuitLock: {}, keyStore: new MemoryKeyStore() };
+    pools: { EURC: "CPOOL" }, poolCode: false, circuitsBaseUrl: "/c/", circuitLock: {}, keyStore: new MemoryKeyStore() };
   assert.throws(() => createPrivateClient({ ...base, networkPassphrase: "Public Global Stellar Network ; September 2015" }), (e) => e.code === "MAINNET_BLOCKED");
   assert.throws(() => createPrivateClient({ ...base, network: "mainnet" }), (e) => e.code === "MAINNET_BLOCKED");
   assert.throws(() => createPrivateClient({ ...base, pools: { EURC: "COTHER" } }), (e) => e.code === "INVALID_INPUT");
@@ -122,7 +122,7 @@ test("the client refuses mainnet and pools outside the deployment", () => {
 
 test("without Stellar Wallets Kit installed, listing wallets fails with a typed error", async () => {
   const client = createPrivateClient({ network: "testnet", rpcUrl: "http://x", networkPassphrase: TESTNET,
-    deployment: { network: "testnet", kdf_domain: "Nethermind", pools: [] }, pools: {}, circuitsBaseUrl: "/c/",
+    deployment: { network: "testnet", kdf_domain: "Nethermind", pools: [] }, pools: {}, poolCode: false, circuitsBaseUrl: "/c/",
     circuitLock: {}, keyStore: new MemoryKeyStore() });
   await assert.rejects(client.listWallets(), (e) => e instanceof PrivateError && e.code === "UNSUPPORTED_WALLET");
   await assert.rejects(client.getShieldedAddress(), (e) => e.code === "KEYS_MISSING");

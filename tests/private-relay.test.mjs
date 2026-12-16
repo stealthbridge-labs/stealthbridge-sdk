@@ -71,7 +71,7 @@ async function connected({ relayUrl = "/api/relay", spend } = {}) {
   const client = createPrivateClient({
     network: "testnet", rpcUrl: "http://rpc.test", networkPassphrase: TESTNET,
     deployment: { network: "testnet", kdf_domain: "tests", pools: [{ poolContractId: POOL, tokenContractId: "CTOKEN", enabled: true, asset: { kind: "native" } }] },
-    pools: { XLM: POOL }, circuitsBaseUrl: "/c/", circuitLock: {}, keyStore: new MemoryKeyStore(), loadUpstream: async () => m,
+    pools: { XLM: POOL }, poolCode: false, circuitsBaseUrl: "/c/", circuitLock: {}, keyStore: new MemoryKeyStore(), loadUpstream: async () => m,
     ...(relayUrl ? { relayUrl } : {}),
   });
   // The user's wallet must never sign a hidden send: any call fails the test.

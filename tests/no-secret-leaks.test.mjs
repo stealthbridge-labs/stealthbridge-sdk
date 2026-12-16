@@ -96,7 +96,7 @@ function privateClient(store, m = fakeUpstream(), network = TESTNET) {
   return createPrivateClient({
     network: "testnet", rpcUrl: "http://rpc.test", networkPassphrase: network,
     deployment: { network: "testnet", kdf_domain: KDF, pools: [{ poolContractId: POOL, tokenContractId: "CTOKEN", enabled: true, asset: { kind: "native" } }] },
-    pools: { XLM: POOL }, circuitsBaseUrl: "/c/", circuitLock: {}, keyStore: store, loadUpstream: async () => m,
+    pools: { XLM: POOL }, poolCode: false, circuitsBaseUrl: "/c/", circuitLock: {}, keyStore: store, loadUpstream: async () => m,
   });
 }
 

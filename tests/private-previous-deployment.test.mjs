@@ -102,7 +102,7 @@ function make({ upstream, previous = true, prevKdf = "tests", relayUrl, extra = 
     network: "testnet", rpcUrl: "http://rpc.test", networkPassphrase: TESTNET,
     deployment: deployment("tests", pool(NEW_EURC, "EURC"), pool(NEW_USDC, "USDC")),
     pools: { EURC: NEW_EURC, USDC: NEW_USDC }, circuitsBaseUrl: "/c/", circuitLock: {}, keyStore: new MemoryKeyStore(),
-    loadUpstream: async () => upstream.m, bootnodeUrl: "https://history.test/v1/history",
+    poolCode: false, loadUpstream: async () => upstream.m, bootnodeUrl: "https://history.test/v1/history",
     ...(previous ? { storageDirectory: "deployment-2", previousDeployment: { deployment: deployment(prevKdf, pool(OLD_EURC, "EURC"), pool(OLD_USDC, "USDC")), pools: { EURC: OLD_EURC, USDC: OLD_USDC } } } : {}),
     ...(relayUrl ? { relayUrl } : {}),
     ...extra,
@@ -318,7 +318,7 @@ test("previous circuits, history service and upstream module can differ from the
   const older = fakeUpstream({ held: { [OLD_EURC]: 10_000_000n } });
   const client = make({ upstream: current, extra: { previousDeployment: {
     deployment: deployment("tests", pool(OLD_EURC, "EURC")), pools: { EURC: OLD_EURC },
-    circuitsBaseUrl: "/spp-previous/circuits/", bootnodeUrl: "https://archive.test/v1/history", loadUpstream: async () => older.m } } });
+    poolCode: false, circuitsBaseUrl: "/spp-previous/circuits/", bootnodeUrl: "https://archive.test/v1/history", loadUpstream: async () => older.m } } });
   await client.connectSigner("varial", (await sep53Wallet()).signer);
   assert.equal(current.log.clients.length, 1);
   assert.deepEqual(older.log.clients, [{ pools: [OLD_EURC], bootnodeUrl: "https://archive.test/v1/history", circuitsBaseUrl: "/spp-previous/circuits/" }]);

@@ -52,7 +52,7 @@ async function connected(attempts, mode) {
   const client = createPrivateClient({
     network: "testnet", rpcUrl: "http://rpc.test", networkPassphrase: TESTNET,
     deployment: { network: "testnet", kdf_domain: "tests", pools: [{ poolContractId: POOL, tokenContractId: "CTOKEN", enabled: true, asset: { kind: "native" } }] },
-    pools: { XLM: POOL }, circuitsBaseUrl: "/c/", circuitLock: {}, keyStore: new MemoryKeyStore(), loadUpstream: async () => m,
+    pools: { XLM: POOL }, poolCode: false, circuitsBaseUrl: "/c/", circuitLock: {}, keyStore: new MemoryKeyStore(), loadUpstream: async () => m,
   });
   const refuse = async () => { throw new Error("not used"); };
   // No signMessage: the device-key path, so no wallet prompt in the test.
