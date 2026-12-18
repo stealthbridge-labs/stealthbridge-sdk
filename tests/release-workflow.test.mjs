@@ -27,3 +27,13 @@ test("channel by version: stable → latest, -beta.N → beta, anything else ref
   assert.equal(channel("0.5.0-beta.2"), "beta");
   for (const v of ["0.4.0-next.9", "0.5.0-rc.1", "0.5.0-beta", "1.0", "0.0.0-stage"]) assert.equal(channel(v), "refused", v);
 });
+
+test("a release audits its dependencies first and attaches an SBOM without npm rights", () => {
+  assert.ok(wf.indexOf("scripts/audit-gate.mjs") < wf.indexOf("npm publish"));
+  assert.doesNotMatch(wf, /npm ci (?!--ignore-scripts)/);
+  const release = wf.slice(wf.indexOf("  github-release:"));
+  assert.match(release, /needs: publish/);
+  assert.match(release, /contents: write/);
+  assert.doesNotMatch(release, /id-token/);
+  assert.match(release, /gh release upload "\$\{GITHUB_REF_NAME\}" sbom\.cdx\.json/);
+});

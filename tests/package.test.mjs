@@ -227,7 +227,7 @@ async function installNextFixture() {
     destination, tarball, integrity: packed.integrity
   });
   const startedAt = performance.now();
-  run("npm", ["ci", "--no-audit", "--no-fund"], destination);
+  run("npm", ["ci", "--ignore-scripts", "--no-audit", "--no-fund"], destination);
   nextInstallMilliseconds = Math.round(performance.now() - startedAt);
   return destination;
 }
@@ -498,7 +498,7 @@ describe("published package contract", { concurrency: false }, () => {
         lock.dependencies["@stealthbridge/sdk"].version = rcVersion;
       }
       await writeFile(lockPath, JSON.stringify(lock, null, 2));
-      run("npm", ["ci", "--no-audit", "--no-fund"], rcNextConsumer);
+      run("npm", ["ci", "--ignore-scripts", "--no-audit", "--no-fund"], rcNextConsumer);
       const resolution = run(process.execPath, ["verify-install.mjs"], rcNextConsumer);
       assert.match(resolution, /Next\.js fixture resolved packed SDK entry/);
 
