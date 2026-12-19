@@ -35,7 +35,9 @@ jobs:
           elif echo "${VERSION}" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$'; then CHANNEL=beta
           else echo "only X.Y.Z (latest) or X.Y.Z-beta.N (beta) publish from CI"; exit 1; fi
           echo "CHANNEL=${CHANNEL}" >> "$GITHUB_ENV"
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: No high or critical advisory in production dependencies
+        run: node scripts/audit-gate.mjs
       - run: npm run verify
       - name: SDK_VERSION matches package.json
         run: node --input-type=module -e 'import {SDK_VERSION} from "./dist/index.js"; import {readFileSync} from "node:fs"; const v=JSON.parse(readFileSync("package.json","utf8")).version; if(SDK_VERSION!==v){console.error(SDK_VERSION,"!=",v);process.exit(1)}'
@@ -51,3 +53,30 @@ jobs:
       - name: Publish with provenance to the channel for this version
         if: steps.published.outputs.already == 'false'
         run: npm publish --tag "${CHANNEL}" --provenance --access public
+      - name: CycloneDX SBOM of the production dependencies
+        run: npm sbom --package-lock-only --omit=dev --sbom-format cyclonedx --sbom-type library > sbom.cdx.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sbom
+          path: sbom.cdx.json
+          if-no-files-found: error
+  github-release:
+    # Separate job: it may write releases but can't publish to npm.
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: sbom
+      - name: GitHub release with the SBOM attached
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          case "${GITHUB_REF_NAME}" in *-beta.*) PRE=--prerelease ;; *) PRE= ;; esac
+          gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1 || gh release create "${GITHUB_REF_NAME}" --verify-tag ${PRE} \
+            --title "@stealthbridge/sdk ${GITHUB_REF_NAME#sdk-v}" \
+            --notes "See [CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/CHANGELOG.md). Testnet only."
+          gh release upload "${GITHUB_REF_NAME}" sbom.cdx.json --clobber
