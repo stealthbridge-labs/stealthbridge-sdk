@@ -1,5 +1,5 @@
 /** This package's version. */
-export const SDK_VERSION = "0.5.0-beta.2";
+export const SDK_VERSION = "0.5.0-beta.3";
 export {
   StealthBridgeClient,
   ApiError,
