@@ -168,11 +168,14 @@ export async function main(argv: string[], io: Io): Promise<number> {
       }
       case "history check": {
         args();
-        const r = await io.fetch(`${o.history.replace(/\/$/, "")}/health`);
-        const h = await r.json().catch(() => null) as { ready?: unknown; archivedTip?: unknown; lagLedgers?: unknown } | null;
+        const r = await io.fetch(`${o.history.replace(/\/$/, "")}/health`, {
+          signal: AbortSignal.timeout(15_000),
+          cache: "no-store",
+        }).catch(() => null);
+        const h = await r?.json().catch(() => null) as { ready?: unknown; archivedTip?: unknown; lagLedgers?: unknown } | null;
         const archivedTip = ledgerCount(h?.archivedTip);
         const lagLedgers = ledgerCount(h?.lagLedgers);
-        const ok = r.ok && h?.ready === true && archivedTip !== null && archivedTip > 0 && lagLedgers !== null;
+        const ok = r?.ok === true && h?.ready === true && archivedTip !== null && archivedTip > 0 && lagLedgers !== null;
         const message = ok
           ? `Ready. Archived through ledger ${archivedTip}, ${lagLedgers} behind.`
           : h?.ready === false ? "Not ready. New devices can't catch up on older pool history right now."
