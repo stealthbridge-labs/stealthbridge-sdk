@@ -40,10 +40,10 @@ export { validProfilePreferences, validAccountProfileEnvelope, readCustomerProfi
 export type { ProfileUseCase, ProfilePreferences, CustomerProfile, AccountProfileEnvelope } from "./account-profile.js";
 export { validBusinessApplicationName, validBusinessOnboarding, listBusinessApplications, createBusinessApplication, amendBusinessApplication, withdrawBusinessApplication } from "./business-onboarding.js";
 export type { BusinessOnboardingEnvelope, PendingBusinessApplication } from "./business-onboarding.js";
-export { validOrganizationTeamSnapshot, readOrganizationTeam } from "./organization-team.js";
-export type { OrganizationTeamRole, OrganizationTeamMember, OrganizationTeamAccount, OrganizationTeamSnapshot } from "./organization-team.js";
-export { validTeamInvitationDirectory, validTeamInviteAction, loadTeamInvitations, submitTeamInviteAction } from "./team-invites.js";
-export type { TeamInviteRecord, TeamInvitationDirectory, TeamInviteAction } from "./team-invites.js";
+export { validOrganizationTeamSnapshot, readOrganizationTeam, ASSIGNABLE_ROLES, mayChange, validTeamChange, validTeamChangeResult, changeTeam } from "./organization-team.js";
+export type { OrganizationTeamRole, OrganizationTeamMember, OrganizationTeamAccount, OrganizationTeamSnapshot, TeamChange, TeamChangeResult } from "./organization-team.js";
+export { validTeamInvitationDirectory, validTeamInviteAction, loadTeamInvitations, submitTeamInviteAction, validCreatedLink, validJoinedByLink, LINK_TOKEN } from "./team-invites.js";
+export type { TeamInviteRecord, TeamInvitationDirectory, TeamInviteAction, TeamInviteLink, CreatedLink, JoinedByLink } from "./team-invites.js";
 export { validBeneficiaryLabel, validUpsertBeneficiaryInput, validBeneficiaryRecord, validBeneficiaryDirectory, listAccountBeneficiaries, saveAccountBeneficiary, removeAccountBeneficiary } from "./account-beneficiaries.js";
 export type { BeneficiaryFlow, BeneficiaryRecipientKind, UpsertBeneficiaryInput, AccountBeneficiary, BeneficiaryDirectory } from "./account-beneficiaries.js";
 

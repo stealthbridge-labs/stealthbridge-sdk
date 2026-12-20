@@ -27,6 +27,8 @@ export interface UpstreamPool {
   maxSpend?(): Promise<bigint>;
   /** Refuses a deposit the pool would refuse, without building it (0.5.0). */
   checkDeposit?(amount: bigint): Promise<void>;
+  /** Selective disclosure for 1-4 owned notes; undefined when the account isn't registered with the ASP. */
+  disclose?(request: unknown): Promise<{ toJSON(): unknown; free?(): void } | undefined>;
   tokenDecimals(): Promise<number>;
   free(): void;
 }
@@ -62,6 +64,10 @@ export interface UpstreamModule {
   /** Whether the RPC's event window misses history this storage still needs (upstream probe). */
   bootnodeRequired?: (rpcUrl: string, storage: UpstreamStorage, options: { contractConfig: unknown }) => Promise<boolean>;
   TX_PROGRESS_EVENT: string;
+  DisclosureRequest?: new (commitments: string[], authorityLabel: string, authorityIdentityHex: string, purpose: string, nonce: string) => unknown;
+  verifySelectiveDisclosure?: (rpcUrl: string, receiptJson: string, expectedVkHash: string, options: Record<string, unknown>) => Promise<{
+    readonly contextVerified: boolean; readonly proofVerified: boolean; readonly knownRootStatus: boolean; readonly spentNullifierIndices: number[];
+  }>;
 }
 
 /**

@@ -28,6 +28,8 @@
 - [Addresses and amounts](#addresses-and-amounts)
 - [Signed-in account clients](#signed-in-account-clients)
 - [Passkey accounts (Phase 1b)](#passkey-accounts-phase-1b)
+- [Business payouts](#business-payouts-stealthbridgesdkbusiness)
+- [Business treasury](#business-treasury-stealthbridgesdktreasury)
 - [Errors](#errors)
 - [Private payments (`@stealthbridge/sdk/private`)](#private-payments-stealthbridgesdkprivate)
 - [Security and privacy rules](#security-and-privacy-rules)
@@ -187,7 +189,7 @@ For the StealthBridge app, these call its BFF (`/api/account/*`), which signs ea
 | Invitations | `loadTeamInvitations`, `submitTeamInviteAction` |
 | Saved recipients | `listAccountBeneficiaries`, `saveAccountBeneficiary`, `removeAccountBeneficiary` |
 
-Fintech API credentials and webhooks get their own client in Phase 3.
+Members, roles and removal: `readOrganizationTeam`, `changeTeam`. Invitation links: `submitTeamInviteAction`.
 
 ## Passkey accounts (Phase 1b)
 
@@ -238,6 +240,43 @@ await client.shield("EURC", "10"); // one passkey prompt
 - Errors (appended codes): `PASSKEY_UNAVAILABLE`, `PASSKEY_REJECTED`, `BACKUP_REQUIRED`, `ACCOUNT_MISMATCH`, `ACCOUNT_NOT_FOUND`.
 
 The older helpers for OpenZeppelin's shared kit account stay in the main entry: `OZ_SMART_ACCOUNTS_TESTNET`, `passkeyKeyData`, `passkeyDeploySalt`, `predictPasskeyWallet`, `walletAddressFromSalt`, `validRelaySubmission`, `validRelayResponse`.
+
+## Business payouts (`@stealthbridge/sdk/business`)
+
+One member asks, another approves, and the approver's browser proves and sends the payment from the approver's private balance.
+
+```ts
+import { createPayoutsClient, payPayout } from "@stealthbridge/sdk/business";
+
+const payouts = createPayoutsClient(); // your app's signed proxy of /v1/business/payouts
+await payouts.create(org, [{ recipient: "sbz1:…", asset: "EURC", amount: "250", reference: "Invoice 7" }]);
+await payouts.approve(org, [id]);      // someone other than the person who asked
+await payPayout(payout, { organizationId: org, payouts, client, account, hideSender: true });
+```
+
+- **Never twice:** the device notes that it started, and the transaction hash as soon as there is one. Calling again records a known payment instead of repeating it. If an earlier try is unclear it refuses with `PAYOUT_UNCERTAIN` until the user has checked (`checkedNotSent`). The note is per device: don't pay the same payout from two devices at once.
+- **`sent`** means the ledger shows the transaction succeeding on the asset's pool. The ledger can't show its recipient or amount.
+- **StealthBridge's service can read a payout request**, recipient and amount included. Anyone outside the organisation can't.
+
+**Showing payments to an auditor:** `createDisclosure` makes a file with only the chosen payouts. It is the business's own record, not a proof. `client.provePayments(receiptIds, { auditor, purpose })` proves payments you *received*; a payer can't prove who was paid, but the recipient can give them a proof. A proof can't be taken back, its holder can see when those notes are spent, and it stops verifying once the pool has moved on: check it soon with `client.verifyPaymentProof(proof)`.
+
+## Business treasury (`@stealthbridge/sdk/treasury`)
+
+A team account (`treasury-v1`, [contracts](https://github.com/stealthbridge-labs/stealthbridge-contracts)) that needs several approvals to move its **public** balance into a private pool. The treasury, its signers and its deposits are public.
+
+```ts
+import { readTreasury, proposeDeposit, approveProposal, encodeProposal, decodeProposal, executeProposal } from "@stealthbridge/sdk/treasury";
+
+const state = await readTreasury(rpc, treasury, me);
+const call = await client.prepareDepositFrom(treasury, "EURC", "1000"); // goes to my private balance
+let p = await proposeDeposit(rpc, state, call, me);
+p = await approveProposal(p, state, { kind: "wallet", signer });
+const link = encodeProposal(p);                     // send this to the next approver
+p = await decodeProposal(link, state);              // checks the call and every approval
+await executeProposal(rpc, p, signer);              // anyone can pay the fee
+```
+
+Approvals travel in that text, so no server collects them. Put it after `#` in a link: browsers don't send that part. It holds only what the ledger shows once it is carried out. A deposit's proof can go stale when the pool gets busy; propose again if Stellar refuses it.
 
 ## Errors
 

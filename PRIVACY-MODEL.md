@@ -212,3 +212,12 @@ Fixed inputs and the outputs the SDK must produce; `tests/key-handling-vectors.t
 - `sep53.signature` equals `stellar message sign` (Stellar CLI 30.0.1) for the same seed, and `sep53.notePublicKey` is what the pinned upstream CLI derives from it (`tests/fixtures/spp-key-vectors.testnet.json`).
 - `sep53.noteKeyHash` and `sep53.encryptionKeyIkm` are upstream's intermediate hashes (`SHA-256(domain ‖ sig)`) before the field reduction and X-Wing key derivation.
 - `backupV2.file` is exact for the given salt and IV; real files always take fresh random ones.
+
+## Business payouts and auditors
+
+- **Who pays:** the approver's own private balance. Their browser proves and sends; no key or proof leaves it. A treasury can top that balance up, and that deposit is public.
+- **What StealthBridge's service reads:** a payout request's recipient, amount and reference, because a colleague has to see them to approve. Then the transaction hash.
+- **What an auditor gets:** a file with the chosen payouts (the business's own records) and any proofs. The ledger confirms only that a transaction happened.
+- **What a proof shows** (upstream's `selectiveDisclosure` circuits at 95f1e45): its maker owns these notes and they hold these amounts, for this auditor and purpose. It includes each note's nullifier, so its holder can later see when those notes are spent. It shows nothing about other payments.
+- **Not possible with the `gvk off` pools we use:** a payer proving who they paid, an auditor key that opens payments later, and taking back something already shared. Pools with a view key (`traceable`, `viewOnly`) would let that key's holder read every payment in the pool, so we don't use them.
+- **Treasury approvals** are passed between members as text. It contains the call, the approvers' public keys and their signatures: all public once carried out.

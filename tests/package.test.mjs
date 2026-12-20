@@ -25,6 +25,12 @@ const expectedPackageFiles = [
   "dist/amount.js",
   "dist/business-onboarding.d.ts",
   "dist/business-onboarding.js",
+  "dist/business/disclosure.d.ts",
+  "dist/business/disclosure.js",
+  "dist/business/index.d.ts",
+  "dist/business/index.js",
+  "dist/business/payouts.d.ts",
+  "dist/business/payouts.js",
   "dist/classic-recipient-presence.d.ts",
   "dist/classic-recipient-presence.js",
   "dist/client.d.ts",
@@ -69,6 +75,8 @@ const expectedPackageFiles = [
   "dist/private/deployment.js",
   "dist/private/device-key.d.ts",
   "dist/private/device-key.js",
+  "dist/private/disclosure.d.ts",
+  "dist/private/disclosure.js",
   "dist/private/errors.d.ts",
   "dist/private/errors.js",
   "dist/private/index.d.ts",
@@ -99,6 +107,8 @@ const expectedPackageFiles = [
   "dist/recipient-presence.js",
   "dist/team-invites.d.ts",
   "dist/team-invites.js",
+  "dist/treasury/index.d.ts",
+  "dist/treasury/index.js",
   "dist/types.d.ts",
   "dist/types.js",
   "dist/wallet.d.ts",
@@ -307,6 +317,16 @@ describe("published package contract", { concurrency: false }, () => {
         types: "./dist/passkey/index.d.ts",
         import: "./dist/passkey/index.js",
         default: "./dist/passkey/index.js"
+      },
+      "./business": {
+        types: "./dist/business/index.d.ts",
+        import: "./dist/business/index.js",
+        default: "./dist/business/index.js"
+      },
+      "./treasury": {
+        types: "./dist/treasury/index.d.ts",
+        import: "./dist/treasury/index.js",
+        default: "./dist/treasury/index.js"
       }
     });
     assert.equal(packageJson.type, "module");
