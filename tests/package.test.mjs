@@ -77,6 +77,8 @@ const expectedPackageFiles = [
   "dist/private/keystore.js",
   "dist/private/pool-code.d.ts",
   "dist/private/pool-code.js",
+  "dist/private/relay-tokens.d.ts",
+  "dist/private/relay-tokens.js",
   "dist/private/rpc-pool.d.ts",
   "dist/private/rpc-pool.js",
   "dist/private/sep53.d.ts",
@@ -120,7 +122,8 @@ const budgets = {
   // Measured 129,899 B after the pinned upstream artifact manifest and verified loader (C2, #48).
   // Measured 134,172 B after the versioned Argon2id backup format and keystore hardening (C3, #49);
   // Argon2id itself is the @noble/hashes dependency, not packed here.
-  packedBytes: 137_000,
+  // Measured 139,805 B after the anonymous relay tokens (#73); blind RSA itself is a dependency, not packed here.
+  packedBytes: 144_000,
   // Reviewed observation-health .js and .d.ts add 2,841 bytes over v0.2.
   // Additional typed platform capability validators remain dependency-free.
   // Preserve a bounded size budget with reviewed headroom.
@@ -152,7 +155,8 @@ const budgets = {
   // Measured 451,160 B after the pinned upstream artifact manifest (69 sha256 entries + circuits.json) and verified loader (C2, #48).
   // Measured 464,668 B after the versioned Argon2id backup format and keystore hardening (C3, #49).
   // Measured 472,200 B unpacked at 0.4.0 (generated CHANGELOG + README release notes).
-  unpackedBytes: 480_000,
+  // Relay tokens (#73) add about 11 KB of code, declarations and docs.
+  unpackedBytes: 496_000,
   // Reviewed 22,718-byte full bundle after restoring read-only governance and platform clients.
   // Allow bounded headroom, not a blanket removal of browser-size limits.
   // 25,755 measured after adding strictly validated, dependency-free governance snapshot.

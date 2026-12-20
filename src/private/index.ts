@@ -7,6 +7,8 @@ export type { WalletKitOptions } from "./wallets.js";
 export { keyDerivationMessage, verifySep53 } from "./sep53.js";
 export { MemoryKeyStore, IndexedDbKeyStore } from "./keystore.js";
 export type { KeyStore } from "./keystore.js";
+export { createRelayTokens, RELAY_TOKEN_HEADER } from "./relay-tokens.js";
+export type { RelayTokens, RelayTokensConfig } from "./relay-tokens.js";
 export { formatShieldedAddress, parseRecipient } from "./address.js";
 export { UPSTREAM_VERSION, UPSTREAM_PIN } from "./upstream.js";
 export { PROVER_ISOLATION_HEADERS, proverEnvironment } from "./isolation.js";

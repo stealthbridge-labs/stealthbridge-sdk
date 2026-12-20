@@ -6,6 +6,7 @@
 // { status, hashes }.
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
+import { fakeTokens } from "./helpers/relay-tokens.mjs";
 import { createPrivateClient, MemoryKeyStore, MoveIncompleteError, isPrivateError, keyDerivationMessage } from "../dist/private/index.js";
 import { deviceIdentity } from "../dist/private/device-key.js";
 
@@ -104,7 +105,7 @@ function make({ upstream, previous = true, prevKdf = "tests", relayUrl, extra = 
     pools: { EURC: NEW_EURC, USDC: NEW_USDC }, circuitsBaseUrl: "/c/", circuitLock: {}, keyStore: new MemoryKeyStore(),
     poolCode: false, loadUpstream: async () => upstream.m, bootnodeUrl: "https://history.test/v1/history",
     ...(previous ? { storageDirectory: "deployment-2", previousDeployment: { deployment: deployment(prevKdf, pool(OLD_EURC, "EURC"), pool(OLD_USDC, "USDC")), pools: { EURC: OLD_EURC, USDC: OLD_USDC } } } : {}),
-    ...(relayUrl ? { relayUrl } : {}),
+    ...(relayUrl ? { relayUrl, relayTokens: fakeTokens() } : {}),
     ...extra,
   });
 }

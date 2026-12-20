@@ -17,7 +17,7 @@ flowchart TB
   end
   L["Stellar Testnet pools"]:::public
   H["Pool history service<br/>public events older than ~7 days"]:::server
-  B["StealthBridge relay, through the app<br/>(optional): gets the transaction<br/>and its proof, no keys or notes"]:::server
+  B["StealthBridge relay (optional):<br/>gets an anonymous token, the transaction<br/>and its proof; no session, keys or notes"]:::server
   WL -->|"signMessage derives keys"| KS
   PK -->|"PRF derives keys"| KS
   KS --> C

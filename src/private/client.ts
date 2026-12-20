@@ -11,6 +11,8 @@ import { decryptBackup, encryptBackup, type BackupPayload } from "./backup.js";
 import { deviceIdentity, newDeviceSeed, type DeviceIdentity } from "./device-key.js";
 import { MoveIncompleteError, PrivateError, isPrivateError } from "./errors.js";
 import { IndexedDbKeyStore, openSecret, sealSecret, type KeyStore } from "./keystore.js";
+import { withRelayToken } from "./relay-tokens.js";
+import type { RelayTokens } from "./relay-tokens.js";
 import { createRpcPool, rpcUrlList } from "./rpc-pool.js";
 import { checkPoolCode, lockedPoolCode, type PoolCodeStatus } from "./pool-code.js";
 import { decodeWalletSignature, keyDerivationMessage, toBase64, verifySep53 } from "./sep53.js";
@@ -90,15 +92,21 @@ export interface PrivateClientConfig {
    */
   bootnodeUrl?: string;
   /**
-   * Base URL of the hidden-sender relay (the app's session-authenticated BFF
-   * route for the backend's /v1/relay/private), e.g. "/api/relay/private".
-   * Requests carry only the relay's channel, a lease token, an idempotency key
-   * and the pool transaction built for the channel: never keys or your address.
+   * Base URL of the hidden-sender relay (the backend's /v1/relay/private, on
+   * its own origin). Called without the session: `relayTokens` pays, one token
+   * per payment. Requests carry only the relay's channel, a lease token, an
+   * idempotency key and the pool transaction built for the channel: never keys
+   * or your address.
    */
   relayUrl?: string;
   /**
-   * The app's session-authenticated BFF route for the backend's account relay
-   * (`/v1/account/smart-accounts/oz/relay`), e.g. "/api/account/relay". A
+   * Anonymous tokens for both relays (`createRelayTokens`). Without them the
+   * relays can't be used: there is no fallback to the signed-in session.
+   */
+  relayTokens?: RelayTokens;
+  /**
+   * The backend's account relay (`/v1/account/smart-accounts/oz/relay`),
+   * called without the session like `relayUrl`. A
    * passkey account's deposits go through it: the relay pays the fee for
    * exactly a deposit from the account into one of its locked pools.
    */
@@ -543,8 +551,8 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
     if (!pk.profile.pools.some((p) => p.pool === pool && p.asset === asset)) {
       throw new PrivateError("UNSUPPORTED_WALLET", `This passkey account can't deposit into the ${asset} pool ${pool}.`);
     }
-    if (!config.accountRelayUrl) throw new PrivateError("RELAY_UNAVAILABLE", "Deposits from a passkey account need the account relay, which isn't configured here. Nothing was sent.");
-    const relay = accountRelay(config.accountRelayUrl);
+    if (!config.accountRelayUrl || !config.relayTokens) throw new PrivateError("RELAY_UNAVAILABLE", "Deposits from a passkey account need the account relay, which isn't configured here. Nothing was sent.");
+    const relay = accountRelay(config.accountRelayUrl, { tokens: config.relayTokens });
     const standIn = standInFor(pool, pk);
     let hash: string | null = null;
     let failure: unknown = null;
@@ -633,13 +641,18 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
 
   /** Run one pool operation with honest progress, then read every tx back from the ledger. */
   async function relayCall<T>(path: "lease" | "sign" | "release", body: unknown): Promise<T> {
-    if (!config.relayUrl) throw new PrivateError("RELAY_UNAVAILABLE", "Hiding your address isn't available here. Nothing was sent.");
+    const tokens = config.relayTokens;
+    if (!config.relayUrl || !tokens) throw new PrivateError("RELAY_UNAVAILABLE", "Hiding your address isn't available here. Nothing was sent.");
     let res: Response;
     try {
-      res = await fetch(`${config.relayUrl.replace(/\/$/, "")}/${path}`, {
-        method: "POST", headers: { "content-type": "application/json" }, credentials: "same-origin", body: JSON.stringify(body),
+      const url = `${config.relayUrl.replace(/\/$/, "")}/${path}`;
+      const send = (headers: Record<string, string>) => fetch(url, {
+        method: "POST", headers: { "content-type": "application/json", ...headers }, credentials: "omit", body: JSON.stringify(body),
       });
+      // A token pays for the lease; its secret lease token covers the rest.
+      res = await (path === "lease" ? withRelayToken(tokens, send) : send({}));
     } catch (cause) {
+      if (isPrivateError(cause)) throw cause;
       throw new PrivateError("RELAY_UNAVAILABLE", "The relay didn't answer. Nothing was sent.", { cause });
     }
     if (res.ok) return (res.status === 204 ? undefined : await res.json()) as T;
@@ -811,7 +824,7 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
     if (err?.code === -4) return walletError(e, "sign");
     // A relay refusal thrown inside our signer comes back through upstream
     // with its code copied: keep it, so the app can ask before anything else.
-    if (err?.code === "RELAY_UNAVAILABLE" || err?.code === "RELAY_REFUSED" || err?.code === "RELAY_RATE_LIMITED") {
+    if (err?.code === "RELAY_UNAVAILABLE" || err?.code === "RELAY_REFUSED" || err?.code === "RELAY_RATE_LIMITED" || err?.code === "RELAY_TOKENS_EMPTY") {
       return new PrivateError(err.code, err.message ?? "The relay failed. Nothing was sent.", { cause: e });
     }
     // Upstream's event-chain check (sdk/native/src/error.rs at 95f1e45) has
@@ -972,7 +985,7 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
         : spend(s.account), opts, hidden);
     },
 
-    hideSenderAvailable: () => Boolean(config.relayUrl),
+    hideSenderAvailable: () => Boolean(config.relayUrl && config.relayTokens),
 
     poolCodeStatus: () => ensurePoolCode().then((r) => r.map((x) => ({ pool: x.pool, state: x.state }))),
 

@@ -69,6 +69,7 @@
     "version-packages": "changeset version && node scripts/sync-sdk-version.mjs"
   },
   "dependencies": {
+    "@cloudflare/blindrsa-ts": "0.4.6",
     "@noble/hashes": "2.5.0"
   },
   "devDependencies": {

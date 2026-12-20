@@ -5,6 +5,7 @@
 // signer signs, and pool calls resolve { status, hashes }.
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
+import { fakeTokens } from "./helpers/relay-tokens.mjs";
 import { createPrivateClient, MemoryKeyStore, isPrivateError } from "../dist/private/index.js";
 
 const TESTNET = "Test SDF Network ; September 2015";
@@ -29,7 +30,7 @@ beforeEach(() => {
     const m = /\/relay\/(lease|sign|release)$/.exec(String(url));
     if (m) {
       const body = JSON.parse(init.body);
-      relay.calls.push({ path: m[1], body, raw: init.body });
+      relay.calls.push({ path: m[1], body, raw: init.body, token: init.headers["x-stealthbridge-relay-token"], credentials: init.credentials });
       return relay.reply(m[1], body);
     }
     const { method } = JSON.parse(init.body);
@@ -72,7 +73,7 @@ async function connected({ relayUrl = "/api/relay", spend } = {}) {
     network: "testnet", rpcUrl: "http://rpc.test", networkPassphrase: TESTNET,
     deployment: { network: "testnet", kdf_domain: "tests", pools: [{ poolContractId: POOL, tokenContractId: "CTOKEN", enabled: true, asset: { kind: "native" } }] },
     pools: { XLM: POOL }, poolCode: false, circuitsBaseUrl: "/c/", circuitLock: {}, keyStore: new MemoryKeyStore(), loadUpstream: async () => m,
-    ...(relayUrl ? { relayUrl } : {}),
+    relayTokens: fakeTokens(), ...(relayUrl ? { relayUrl } : {}),
   });
   // The user's wallet must never sign a hidden send: any call fails the test.
   const wallet = async () => { throw new Error("the user's wallet was asked to sign"); };
@@ -92,7 +93,8 @@ test("a hidden send runs as the leased channel while the notes stay the user's",
   const submitter = receipt.rows.find((r) => /submitted/.test(r.label));
   assert.equal(submitter.value, CHANNEL);
   assert.match(submitter.label, /relay/);
-  assert.deepEqual(relay.calls.map((c) => c.path), ["lease", "sign", "release"]);
+  // One token pays for the payment; nothing carries the session.
+  assert.deepEqual(relay.calls.map((c) => [c.path, c.token, c.credentials]), [["lease", "t1", "omit"], ["sign", undefined, "omit"], ["release", undefined, "omit"]]);
   assert.ok(log.freed >= 1, "the channel account is freed");
 });
 

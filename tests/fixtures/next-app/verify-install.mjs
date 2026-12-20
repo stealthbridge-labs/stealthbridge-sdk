@@ -19,8 +19,8 @@ const packageJson = JSON.parse(
 assert.equal(packageJson.name, "@stealthbridge/sdk");
 assert.match(packageJson.version, /^0\.4\.0(?:-[0-9A-Za-z.-]+)?$/);
 assert.equal(packageJson.exports["."].import, "./dist/index.js");
-// The only runtime dependency: Argon2id for key backups, reviewed and pinned exactly (PRIVACY-MODEL.md, "Key handling").
-assert.deepEqual(packageJson.dependencies, { "@noble/hashes": "2.5.0" });
+// The only runtime dependencies, reviewed and pinned exactly (PRIVACY-MODEL.md): blind RSA for relay tokens, Argon2id for key backups.
+assert.deepEqual(packageJson.dependencies, { "@cloudflare/blindrsa-ts": "0.4.6", "@noble/hashes": "2.5.0" });
 const argon2 = await realpath(fileURLToPath(import.meta.resolve("@noble/hashes/argon2.js")));
 assert.ok(argon2.startsWith(`${fixtureRoot}${path.sep}node_modules${path.sep}`), "@noble/hashes resolves from the consumer's lockfile install");
 

@@ -189,25 +189,29 @@ Fintech API credentials and webhooks get their own client in Phase 3.
 
 ## Passkey accounts (Phase 1b)
 
-`@stealthbridge/sdk/passkey` is the personal passkey account (`personal-passkey-v1`, OpenZeppelin `stellar-accounts` v0.8.0, contracts `accounts/`) on Stellar Testnet: a device passkey instead of a seed phrase, allowed only to deposit into the locked shielded pools, with the user's own Stellar wallet as guardian (it can only replace the passkey). Browser-only: WebAuthn and Web Crypto, no runtime dependency.
+`@stealthbridge/sdk/passkey` is the personal passkey account (`personal-passkey-v1`, OpenZeppelin `stellar-accounts` v0.8.0, contracts `accounts/`) on Stellar Testnet: a device passkey instead of a seed phrase, allowed only to deposit into the locked shielded pools, with the user's own Stellar wallet as guardian (it can only replace the passkey). Browser-only: WebAuthn and Web Crypto.
 
 The account's address is public and hides nothing by itself. Deposits from it are public; privacy comes only from the shielded pool.
 
 ```ts
 import { createPasskeyAccount, backupPasskeyKeys, deployPasskeyAccount, openPasskeyAccount, accountRelay, stellarRpc } from "@stealthbridge/sdk/passkey";
-import { createPrivateClient } from "@stealthbridge/sdk/private";
+import { createPrivateClient, createRelayTokens } from "@stealthbridge/sdk/private";
 
 // 1. Passkey (P-256, user verification required, PRF requested) and shielded-key seed. Nothing on-chain yet.
 const { record, backupRequired } = await createPasskeyAccount({ guardian: walletAddress, userName: "Ada" });
 // record.keySource: "passkey-prf" (keys follow the passkey) or "passkey-device-seed" (device-held).
 if (backupRequired) await download(await backupPasskeyKeys(record, passphrase)); // required before deploying
 
+// Both relays take anonymous tokens instead of the session (see "Hidden sender" below).
+const tokens = createRelayTokens({ keyUrl: `${api}/v1/relay/tokens/key`, issueUrl: "/api/relay/tokens" });
+await tokens.refill(); // while signed in, ahead of time
+
 // 2. Deploy: the guardian wallet authorises the exact deployment (signAuthEntry); the relay pays.
-await deployPasskeyAccount(record, { guardian: walletSigner, rpc: stellarRpc(rpcUrl), relay: accountRelay("/api/account/relay") });
+await deployPasskeyAccount(record, { guardian: walletSigner, rpc: stellarRpc(rpcUrl), relay: accountRelay(`${api}/v1/account/smart-accounts/oz/relay`, { tokens }) });
 
 // 3. Use it as the private client's account: deposits are passkey-signed and relay-paid.
 const account = await openPasskeyAccount(record);
-const client = createPrivateClient({ ...config, accountRelayUrl: "/api/account/relay", relayUrl: "/api/relay/private" });
+const client = createPrivateClient({ ...config, relayTokens: tokens, accountRelayUrl: `${api}/v1/account/smart-accounts/oz/relay`, relayUrl: `${api}/v1/relay/private` });
 await client.connectPasskey(account);
 await client.shield("EURC", "10"); // one passkey prompt
 ```
@@ -288,9 +292,9 @@ const receipts = await client.receipts();               // each row says private
 | Pool code check | Before the first proof in a session the SDK reads each configured pool's instance (`getLedgerEntries`) and checks its WASM hash against the privacy lock. A pool that runs other code, is missing, or isn't in the lock refuses with `POOL_CODE_MISMATCH` before anything is proved or sent. Archived instances are reported by `poolCodeStatus()` as `archived` (same code; a transaction restores them). Your own pools: pass `poolCode: { <contract id>: <wasm sha256> }`. |
 | RPC endpoints | `rpcUrl` is primary; `rpcUrls` adds fallbacks, tried in order when an endpoint is down, returns HTTP 5xx or rate-limits (429). With fallbacks set, each endpoint's `getNetwork` passphrase must equal `networkPassphrase`, so failover never lands on another network. The SDK's own reads fail over per request; the upstream client takes one URL, so at connect it gets the first endpoint whose `getHealth` is healthy. A managed provider (several serve RPC and Horizon on one endpoint) plugs in as another entry, e.g. `rpcUrls: ["https://<provider>/<your-key>"]`; keep provider keys out of public client bundles unless the provider issues browser-safe, origin-restricted keys. |
 | History | Stellar RPC keeps about 7 days of events. A device that has to rebuild older pool history (new device, or pools older than the window) needs a history service: pass `bootnodeUrl`, an upstream SPP bootnode that follows the same contracts. The RPC stays primary; upstream reads the bootnode only for ledgers the RPC no longer holds, and the bootnode sees the device's IP and timing, never keys or notes. Without one, such a device gets `HISTORY_UNAVAILABLE` at connect instead of a timeout mid-payment. The bootnode is untrusted: after each catch-up the upstream client compares every synced contract with its on-chain `event_chain()` and refuses reads and spends on any difference, which the SDK reports as `HISTORY_MISMATCH`; at spend time the pool also checks the proof's Merkle root and nullifiers. |
-| Hidden sender | `sendPrivately(…, { hideSender: true })` and `withdraw(…, { hideSender: true })` submit through the StealthBridge relay (`relayUrl`): it leases one of a few shared channel accounts, upstream builds the pool transaction with that channel as source and pool `sender`, the relay signs only that `transact` (locked pool, no deposit, capped fee) and upstream submits. The ledger shows the channel, not you; the notes stay yours. The relay sees the transaction it signs and your session, never keys. If the relay fails the call fails with a `RELAY_*` code; it never falls back to your address. Deposits always come from your own account. |
+| Hidden sender | `sendPrivately(…, { hideSender: true })` and `withdraw(…, { hideSender: true })` submit through the StealthBridge relay (`relayUrl`): it leases one of a few shared channel accounts, upstream builds the pool transaction with that channel as source and pool `sender`, the relay signs only that `transact` (locked pool, no deposit, capped fee) and upstream submits. The ledger shows the channel, not you; the notes stay yours. The relay sees the transaction it signs and the device's IP address, never keys or the session: each payment spends one anonymous token from `relayTokens` (`createRelayTokens`), which the server signed without seeing it. Call `refill()` after sign-in and after each payment, not right before one; `RELAY_TOKENS_EMPTY` means there are none left. If the relay fails the call fails with a `RELAY_*` code; it never falls back to your address. Deposits always come from your own account. |
 | Confirmation | A receipt exists only after the transaction is read back from Stellar RPC as `SUCCESS`. |
-| Errors | Every failure is a `PrivateError` with a stable `code`: `WALLET_REJECTED`, `UNSUPPORTED_WALLET`, `INSUFFICIENT_BALANCE`, `POOL_REFUSED`, `PROOF_FAILED`, `NETWORK`, `KEYS_MISSING`, `INVALID_INPUT`, `MAINNET_BLOCKED`, `HISTORY_UNAVAILABLE`, `RELAY_UNAVAILABLE`, `RELAY_REFUSED`, `RELAY_RATE_LIMITED`, `HISTORY_MISMATCH`, `NO_PREVIOUS_DEPLOYMENT`, `MOVE_INCOMPLETE`, `PASSKEY_UNAVAILABLE`, `PASSKEY_REJECTED`, `BACKUP_REQUIRED`, `ACCOUNT_MISMATCH`, `ACCOUNT_NOT_FOUND`, `ARTIFACT_MISMATCH`. |
+| Errors | Every failure is a `PrivateError` with a stable `code`: `WALLET_REJECTED`, `UNSUPPORTED_WALLET`, `INSUFFICIENT_BALANCE`, `POOL_REFUSED`, `PROOF_FAILED`, `NETWORK`, `KEYS_MISSING`, `INVALID_INPUT`, `MAINNET_BLOCKED`, `HISTORY_UNAVAILABLE`, `RELAY_UNAVAILABLE`, `RELAY_REFUSED`, `RELAY_RATE_LIMITED`, `RELAY_TOKENS_EMPTY`, `HISTORY_MISMATCH`, `NO_PREVIOUS_DEPLOYMENT`, `MOVE_INCOMPLETE`, `PASSKEY_UNAVAILABLE`, `PASSKEY_REJECTED`, `BACKUP_REQUIRED`, `ACCOUNT_MISMATCH`, `ACCOUNT_NOT_FOUND`, `ARTIFACT_MISMATCH`. |
 | Code integrity | With `upstreamBaseUrl`, every upstream file is verified before it runs (see [PRIVACY-MODEL.md](https://github.com/stealthbridge-labs/stealthbridge-sdk/blob/main/PRIVACY-MODEL.md#integrity-of-the-proving-code)). The page needs a Content-Security-Policy that allows `blob:` for `script-src`, `worker-src` and `connect-src` (verified code runs from Blob URLs) and `'wasm-unsafe-eval'`; it never needs `'unsafe-eval'`. `circuitsBaseUrl`, `circuitLock` and `loadUpstream` without `upstreamBaseUrl` remain for tests and custom hosting, and are not verified by the SDK. |
 | Proving | Upstream's prover Web Worker, multi-threaded only on a cross-origin isolated page (about 2x faster on 8 threads). Upstream allows each proof 30 seconds; a timeout before anything was signed is retried once, otherwise it is `PROOF_FAILED` and nothing is sent. |
 | Same keys everywhere | The same account derives the same shielded keys in the browser and in upstream's CLI, checked against fixed vectors (`tests/fixtures/spp-key-vectors.testnet.json`). |
