@@ -7,7 +7,7 @@
  */
 import { parseRecipient } from "../private/address.js";
 import { fromBaseUnits, toBaseUnits } from "../private/amounts.js";
-import { isPrivateError, PrivateError } from "../private/errors.js";
+import { isPrivateError, PaymentUnconfirmedError, PrivateError } from "../private/errors.js";
 import type { DecimalAmount, PrivateAsset, PrivateClient, Receipt, SpendOptions } from "../private/types.js";
 import { canonicalStellarAccountAddress } from "../wallet.js";
 
@@ -235,7 +235,9 @@ export async function payPayout(payout: Payout, o: PayPayoutOptions): Promise<{ 
       },
     });
   } catch (e) {
-    if (!submitted) { journal.remove(key); throw e; }
+    // An earlier payment is in the way, or only a preparing step went out: this payout wasn't paid.
+    const notStarted = e instanceof PaymentUnconfirmedError && !e.started;
+    if (!submitted || notStarted) { journal.remove(key); throw e; }
     if (hash === null) throw uncertain(e);
     throw e; // the hash is kept: the next call records it, and the ledger decides
   }

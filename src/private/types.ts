@@ -125,6 +125,13 @@ export interface Receipt {
   rows: Array<{ label: string; value: string; visibility: Visibility }>;
 }
 
+/** What became of a submitted payment (`checkPayment`). */
+export type PaymentCheck =
+  | { state: "confirmed"; receipt: Receipt }
+  | { state: "waiting" }
+  | { state: "failed" }
+  | { state: "not-found" };
+
 /** Progress for long operations. Proving reports honest stages, never a fake percentage. */
 export type ProgressEvent =
   | { stage: "preparing" }
@@ -285,7 +292,10 @@ export type PrivateErrorCode =
   | "APPROVALS_MISSING"
   /** Treasury: the approvals' expiry ledger has passed. Nothing was sent. */
   | "PROPOSAL_EXPIRED"
-  /** Treasury or payout: the ledger shows this was already carried out. Nothing was sent. */
+  /**
+   * The ledger shows this was already carried out. Nothing was sent. For a
+   * payment: the same one, unconfirmed until now, went through after all.
+   */
   | "ALREADY_DONE"
   /** Payout: the request isn't approved, or someone else approved it. Nothing was sent. */
   | "PAYOUT_NOT_PAYABLE"
@@ -298,6 +308,10 @@ export type PrivateErrorCode =
   | "ANCHOR_UNAVAILABLE"
   /** Anchor: it asked for something unsafe or different from what the user chose. Nothing was signed or paid. */
   | "ANCHOR_UNTRUSTED"
+  /** Submitted, but no result seen yet (`PaymentUnconfirmedError`): it may still go through. Check it before paying again. */
+  | "PAYMENT_UNCONFIRMED"
+  /** The wallet failed while signing the message that makes the private keys. Try again; no other keys were used in their place. */
+  | "WALLET_FAILED"
   /** StealthBridge's service refused or didn't answer (`BusinessApiError.status`). */
   | "SERVICE";
 
@@ -338,6 +352,13 @@ export interface PrivateClient {
   /** Whether `hideSender` can be offered (a relay is configured; it may still be unavailable). */
   hideSenderAvailable(): boolean;
 
+  /**
+   * What became of a transaction that ended in `PAYMENT_UNCONFIRMED`.
+   * `waiting`: ask again later. `not-found`: the network hasn't had it for
+   * five minutes, so it is safe to pay again.
+   */
+  checkPayment(txHash: string): Promise<PaymentCheck>;
+
   /** Looks for payments to this device up to the latest ledger. */
   sync(opts?: OperationOptions): Promise<{ syncedThroughLedger: number; newReceipts: number }>;
   /** Balances as of the last sync. */
@@ -373,7 +394,11 @@ export interface PrivateClient {
 
   /** Encrypted backup file (passphrase-protected). */
   backupKeys(passphrase: string): Promise<Blob>;
-  /** Puts the keys from a backup file on this device. Connect afterwards. */
+  /**
+   * Puts the keys from a backup file on this device. Connect afterwards.
+   * Throws `BACKUP_REQUIRED` instead of replacing another key that may hold
+   * money: one that received anything and was never backed up here.
+   */
   restoreKeys(file: Blob, passphrase: string): Promise<void>;
   /** Removes shielded keys and notes from this device. */
   forgetKeys(): Promise<void>;

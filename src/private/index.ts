@@ -1,5 +1,5 @@
 export type * from "./types.js";
-export { PrivateError, MoveIncompleteError, isPrivateError } from "./errors.js";
+export { PrivateError, MoveIncompleteError, PaymentUnconfirmedError, isPrivateError } from "./errors.js";
 export { createPrivateClient } from "./client.js";
 export type { PrivateClientConfig, DeploymentConfig, PreviousDeploymentConfig } from "./client.js";
 export { WALLETS } from "./wallets.js";

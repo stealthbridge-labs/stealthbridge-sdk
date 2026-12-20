@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { fakeTokens } from "./helpers/relay-tokens.mjs";
 import { createPrivateClient, MemoryKeyStore, MoveIncompleteError, isPrivateError, keyDerivationMessage } from "../dist/private/index.js";
 import { deviceIdentity } from "../dist/private/device-key.js";
+import { signedEnvelope } from "./helpers/signed-envelope.mjs";
 
 const TESTNET = "Test SDF Network ; September 2015";
 const OLD_EURC = "COLDEURC";
@@ -37,7 +38,7 @@ beforeEach(() => {
     if (m) {
       relayCalls.push(m[1]);
       return m[1] === "lease" ? Response.json({ channel: CHANNEL, leaseToken: "l" })
-        : m[1] === "sign" ? Response.json({ signedTxXdr: "SIGNED" }) : new Response(null, { status: 204 });
+        : m[1] === "sign" ? Response.json({ signedTxXdr: signedEnvelope() }) : new Response(null, { status: 204 });
     }
     const { method, params } = JSON.parse(init.body);
     const result = method === "getTransaction" ? rpc.tx(params.hash) : { sequence: 42 };
@@ -119,7 +120,7 @@ async function sep53Wallet() {
     signer: {
       address: id.address,
       async signMessage(msg) { prompts.push(msg); return id.signMessage(msg); },
-      signTransaction: async (xdr) => xdr, signAuthEntry: async (x) => x,
+      signTransaction: async () => signedEnvelope(), signAuthEntry: async (x) => x,
     },
   };
 }
@@ -177,7 +178,7 @@ test("a previous deployment that can't open is reported in balances, and the cur
   const client = make({ upstream, prevKdf: "Nethermind" });
   const id = await deviceIdentity(new Uint8Array(32).fill(1));
   let n = 0;
-  await client.connectSigner("varial", { address: id.address, signTransaction: async (x) => x, signAuthEntry: async (x) => x,
+  await client.connectSigner("varial", { address: id.address, signTransaction: async () => signedEnvelope(), signAuthEntry: async (x) => x,
     async signMessage(msg) { if (++n === 2) throw Object.assign(new Error("User declined"), { code: -4 }); return id.signMessage(msg); } });
   const b = await client.balances();
   assert.deepEqual(b.private[0], { asset: "EURC", amount: "1" });

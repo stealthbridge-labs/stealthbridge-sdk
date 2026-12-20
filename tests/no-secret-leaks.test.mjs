@@ -18,6 +18,7 @@ import {
   PERSONAL_PASSKEY_TESTNET as P, createPasskeyAccount, openPasskeyAccount, backupPasskeyKeys, restorePasskeyBackup, shieldedSeedFromPrf, prfSalt,
 } from "../dist/passkey/index.js";
 import { FakeAuthenticator } from "./helpers/fake-webauthn.mjs";
+import { signedEnvelope } from "./helpers/signed-envelope.mjs";
 
 const TESTNET = "Test SDF Network ; September 2015";
 const KDF = "tests";
@@ -144,7 +145,7 @@ test("no secret appears in errors, console, progress, network, returned values o
   secrets["wallet SEP-53 signature"] = Buffer.from(await wallet.signMessage(keyDerivationMessage(KDF, TESTNET)), "base64");
   const store1 = new WatchedStore();
   const c1 = privateClient(store1);
-  const signer = { address: wallet.address, signTransaction: async () => "SIGNED", signAuthEntry: refuse, signMessage: (m) => wallet.signMessage(m) };
+  const signer = { address: wallet.address, signTransaction: async () => signedEnvelope(), signAuthEntry: refuse, signMessage: (m) => wallet.signMessage(m) };
   await capture(() => c1.connectSigner("varial", signer));
   await capture(() => c1.shield("XLM", "1", { onProgress: (e) => out.progress.push(inspect(e)) }));
   const blob1 = await capture(() => c1.backupKeys(PASS));

@@ -9,8 +9,9 @@ import { fromBaseUnits, toBaseUnits } from "./amounts.js";
 import { formatShieldedAddress, parseRecipient } from "./address.js";
 import { decryptBackup, encryptBackup, type BackupPayload } from "./backup.js";
 import { deviceIdentity, newDeviceSeed, type DeviceIdentity } from "./device-key.js";
-import { MoveIncompleteError, PrivateError, isPrivateError } from "./errors.js";
+import { MoveIncompleteError, PaymentUnconfirmedError, PrivateError, isPrivateError } from "./errors.js";
 import { IndexedDbKeyStore, openSecret, sealSecret, type KeyStore } from "./keystore.js";
+import { MISSING_AFTER, loadPending, signedTransactionHash, updatePending, type PendingPayment } from "./pending.js";
 import { withRelayToken } from "./relay-tokens.js";
 import type { RelayTokens } from "./relay-tokens.js";
 import { createRpcPool, rpcUrlList } from "./rpc-pool.js";
@@ -238,6 +239,8 @@ const ARTIFACT_MISMATCH = /\bARTIFACT_MISMATCH\b/;
 
 /** Upstream's worker-call timeout ("operation timed out after N ms"). */
 const WORKER_TIMEOUT = /operation timed out after (\d+) ms/;
+/** How long a payment waits for its result before it is reported as unconfirmed. */
+const CONFIRM_WAIT_MS = 60_000;
 const isWorkerTimeout = (e: unknown) => WORKER_TIMEOUT.test(String((e as Error)?.message ?? e));
 
 /**
@@ -258,8 +261,12 @@ function asThrown(result: UpstreamExecuteResult | string): UpstreamExecuteResult
 export function createPrivateClient(config: PrivateClientConfig): PrivateClient & {
   /** How proofs run on this device (serial or threaded), once connected. */
   proverInfo(): { mode: "serial" | "threaded" | "custom"; threads: number | null } | null;
-  /** Connect an already-built signer (tests, or an app that owns wallet UI). */
-  connectSigner(walletId: WalletId, signer: StellarSigner, opts?: { hardware?: boolean; name?: string }): Promise<WalletCapabilities>;
+  /**
+   * Connect an already-built signer (tests, or an app that owns wallet UI).
+   * `deviceKey: true`, only after asking the user: keep this account's private
+   * keys on this device although the wallet may be able to sign for them.
+   */
+  connectSigner(walletId: WalletId, signer: StellarSigner, opts?: { hardware?: boolean; name?: string; deviceKey?: boolean }): Promise<WalletCapabilities>;
   /**
    * Connect a passkey account (`@stealthbridge/sdk/passkey`). Shielded keys
    * come from its PRF (or device) seed; deposits are passkey-signed and paid
@@ -376,18 +383,78 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
     return poolCheck;
   }
 
+  type OnLedger = { state: "confirmed"; ledger: number; at: string } | { state: "failed" } | { state: "missing"; closedAt: number };
+
   /** Read the transaction back from the ledger; the only source of "confirmed". */
-  async function confirmed(hash: string, signal?: AbortSignal): Promise<{ ledger: number; at: string }> {
-    for (let i = 0; i < 60; i++) {
-      if (signal?.aborted) throw new PrivateError("NETWORK", "Stopped waiting for confirmation.");
-      const tx = await rpc<{ status: string; ledger?: number; createdAt?: string }>("getTransaction", { hash });
-      if (tx.status === "SUCCESS" && tx.ledger) {
-        return { ledger: tx.ledger, at: new Date(Number(tx.createdAt ?? 0) * 1000 || Date.now()).toISOString() };
-      }
-      if (tx.status === "FAILED") throw new PrivateError("POOL_REFUSED", `Transaction ${hash} failed on the ledger.`);
-      await new Promise((r) => setTimeout(r, 1000));
+  async function onLedger(hash: string): Promise<OnLedger> {
+    const tx = await rpc<{ status: string; ledger?: number; createdAt?: string; latestLedgerCloseTime?: string }>("getTransaction", { hash });
+    if (tx.status === "SUCCESS" && tx.ledger) {
+      return { state: "confirmed", ledger: tx.ledger, at: new Date(Number(tx.createdAt ?? 0) * 1000 || Date.now()).toISOString() };
     }
-    throw new PrivateError("NETWORK", `Transaction ${hash} was not confirmed in time.`);
+    return tx.status === "FAILED" ? { state: "failed" } : { state: "missing", closedAt: Number(tx.latestLedgerCloseTime ?? 0) || 0 };
+  }
+
+  /** Waits up to a minute for a result. A poll that fails is only a missed poll. Null: still unknown. */
+  async function waitForLedger(hash: string, signal?: AbortSignal): Promise<Exclude<OnLedger, { state: "missing" }> | null> {
+    const end = Date.now() + CONFIRM_WAIT_MS;
+    while (!signal?.aborted) {
+      const seen = await onLedger(hash).catch(() => null);
+      if (seen && seen.state !== "missing") return seen;
+      if (Date.now() >= end) break;
+      await new Promise((done) => setTimeout(done, 1000));
+    }
+    return null;
+  }
+
+  const forget = (owner: string, hash: string) => updatePending(store, owner, (list) => list.filter((p) => p.hash !== hash));
+
+  /** Asks the ledger about every unconfirmed payment, and files the ones it knows. */
+  async function settlePending(s: Session): Promise<{ confirmed: Array<{ payment: PendingPayment; receipt: Receipt }>; failed: PendingPayment[]; gone: PendingPayment[]; waiting: PendingPayment[] }> {
+    const out = { confirmed: [] as Array<{ payment: PendingPayment; receipt: Receipt }>, failed: [] as PendingPayment[], gone: [] as PendingPayment[], waiting: [] as PendingPayment[] };
+    for (const p of await loadPending(store, s.owner)) {
+      const seen = await onLedger(p.hash).catch(() => null);
+      if (seen?.state === "confirmed") {
+        const receipt = receiptFor(s, p, [p.hash], seen);
+        await fileReceipt(s.owner, p.last ? receipt : null, [seen.ledger]);
+        if (p.last) out.confirmed.push({ payment: p, receipt });
+      } else if (seen?.state === "failed") out.failed.push(p);
+      else if (seen?.state === "missing" && p.missingSince && seen.closedAt >= p.missingSince + MISSING_AFTER) out.gone.push(p);
+      else {
+        out.waiting.push(p);
+        if (seen?.state === "missing" && !p.missingSince && seen.closedAt) {
+          await updatePending(store, s.owner, (list) => list.map((x) => (x.hash === p.hash ? { ...x, missingSince: seen.closedAt } : x)));
+        }
+        continue;
+      }
+      await forget(s.owner, p.hash);
+    }
+    return out;
+  }
+
+  function receiptFor(s: Session, p: Pick<PendingPayment, "kind" | "asset" | "amount" | "counterparty" | "channel">, hashes: string[], last: { ledger: number; at: string }): Receipt {
+    const txHash = hashes[hashes.length - 1]!;
+    return {
+      id: txHash, kind: p.kind, asset: p.asset, amount: p.amount, confirmedAt: last.at, ledger: last.ledger, txHash,
+      rows: visibilityRows(p.kind, p.asset, p.amount, s, p.counterparty, hashes, p.channel),
+      ...(p.channel ? { senderHidden: { submittedBy: p.channel } } : {}),
+      ...(p.counterparty ? { counterparty: p.counterparty } : {}),
+    };
+  }
+
+  async function fileReceipt(owner: string, receipt: Receipt | null, ledgers: number[]): Promise<void> {
+    const stored = await loadReceipts(owner);
+    if (receipt && !stored.receipts.some((r) => r.id === receipt.id)) stored.receipts.unshift(receipt);
+    stored.ownLedgers.push(...ledgers);
+    await saveReceipts(owner, stored);
+  }
+
+  /** The running payment: notes each signed transaction before it can be sent. */
+  let signing: { session: Session; note(hash: string): Promise<void> } | null = null;
+  async function noteSigned(envelope: string): Promise<void> {
+    if (!signing) return;
+    const hash = await signedTransactionHash(envelope, config.networkPassphrase);
+    if (!hash) throw new PrivateError("UNSUPPORTED_WALLET", "The signed transaction can't be read, so it wasn't sent.");
+    await signing.note(hash);
   }
 
   const receiptsKey = (owner: string) => `receipts:${owner}`;
@@ -409,7 +476,11 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
         if (!signer.signMessage) throw new PrivateError("UNSUPPORTED_WALLET", "This wallet cannot sign messages.");
         return signer.signMessage(message);
       },
-      signTransaction: (xdr) => signer.signTransaction(xdr, { networkPassphrase: config.networkPassphrase }),
+      async signTransaction(xdr) {
+        const signed = await signer.signTransaction(xdr, { networkPassphrase: config.networkPassphrase });
+        await noteSigned(signed);
+        return signed;
+      },
       signAuthEntry: (xdr) => signer.signAuthEntry(xdr, { networkPassphrase: config.networkPassphrase }),
     };
   }
@@ -491,7 +562,9 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
     try { signature = await signer.signMessage(message); } catch (e) {
       const err = isPrivateError(e) ? e : walletError(e, "sign the message");
       if (err.code === "WALLET_REJECTED") throw err;
-      return { source: "device-key" };
+      if (err.code === "UNSUPPORTED_WALLET" || /not (support|implement)|unsupported/i.test(err.message)) return { source: "device-key" };
+      // A hiccup, not a missing feature. Other keys would open another, empty balance.
+      throw new PrivateError("WALLET_FAILED", "The wallet didn't sign the message that opens your private balance. Try again. Nothing was sent.", { cause: e });
     }
     const bytes = decodeWalletSignature(signature);
     if (bytes && await verifySep53(signer.address, message, bytes)) {
@@ -500,10 +573,30 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
     return { source: "device-key" };
   }
 
-  async function connectSigner(walletId: WalletId, signer: StellarSigner, opts: { hardware?: boolean; name?: string } = {}): Promise<WalletCapabilities> {
+  /**
+   * The key source for this account, the same one every time on this device:
+   * a wallet that signs today and fails tomorrow must not switch the user to
+   * another set of keys, whose balance would look empty.
+   */
+  async function settledKeySource(signer: StellarSigner, deviceKey: boolean): ReturnType<typeof keySourceFor> {
+    const name = `key-source:${signer.address}`;
+    const before = await store.get<ShieldedKeySource>(name);
+    if (deviceKey || before === "device-key") {
+      await store.put<ShieldedKeySource>(name, "device-key");
+      return { source: "device-key" };
+    }
+    const found = await keySourceFor(signer);
+    if (before === "wallet-message" && found.source !== before) {
+      throw new PrivateError("WALLET_FAILED", "This account's private balance opens with a message signed by its wallet, and this wallet didn't sign it. Use the wallet you used before. Nothing was sent.");
+    }
+    await store.put<ShieldedKeySource>(name, found.source);
+    return found;
+  }
+
+  async function connectSigner(walletId: WalletId, signer: StellarSigner, opts: { hardware?: boolean; name?: string; deviceKey?: boolean } = {}): Promise<WalletCapabilities> {
     await disconnect();
     const m = await modRetry();
-    const { source, cached } = await keySourceFor(signer);
+    const { source, cached } = await settledKeySource(signer, opts.deviceKey === true);
     let device: DeviceIdentity | null = null;
     if (source === "device-key") {
       const name = `device-seed:${signer.address}`;
@@ -594,6 +687,7 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
           const plan = await preparePasskeyDeposit(rpc, pk, func.call, standIn);
           const signed = await pk.signAuthEntry(plan.entry, { networkPassphrase: config.networkPassphrase, expirationLedger: plan.latestLedger + 60, rpc });
           hash = (await relay({ func: plan.func, auth: [signed] })).hash;
+          await signing?.note(hash).catch(() => undefined); // already sent: never turn that into a failure
         } catch (e) { failure = e; }
         // Stop upstream here: the relay submits the account's transaction.
         throw Object.assign(new Error("passkey deposit handed to the account relay"), { code: "PASSKEY_HANDOFF" });
@@ -652,6 +746,30 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
       out.push({ asset, amount: fromBaseUnits(v.value) });
     }
     return out;
+  }
+
+  /**
+   * Before a backup replaces this account's key on the device: refuse when the
+   * current key is another one that isn't backed up, unless it never held anything.
+   */
+  async function keepCurrentKey(wallet: string, restored: string): Promise<void> {
+    const seed = await openSecret(store, `device-seed:${wallet}`);
+    if (!seed) return;
+    const current = (await deviceIdentity(seed)).address;
+    seed.fill(0);
+    if (current === restored || await store.get<string>(`device-seed-backup:${wallet}`) === current) return;
+    const s = session;
+    if (s?.owner === current) {
+      let used = (await loadReceipts(current)).receipts.length > 0;
+      try { await s.client.sync(); } catch { used = true; }
+      for (const id of Object.values(config.pools)) {
+        if (used || !id) break;
+        const p = await s.account.pool({ poolContract: id });
+        try { used = (await p.notes()).length > 0; } catch { used = true; } finally { p.free(); }
+      }
+      if (!used) return;
+    }
+    throw new PrivateError("BACKUP_REQUIRED", "This device has another private key for this account that isn't backed up, and it may hold money. Unlock your private balance, download a backup of it, then restore this file. Nothing was replaced.");
   }
 
   /** Open one deployment's upstream client and derive this user's shielded keys in it. */
@@ -738,6 +856,7 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
         const r = await relayCall<{ signedTxXdr: string }>("sign", {
           channel: lease.channel, leaseToken: lease.leaseToken, idempotencyKey: await sha256Hex(xdr), transaction: xdr,
         });
+        await noteSigned(r.signedTxXdr);
         return r.signedTxXdr;
       },
     };
@@ -756,6 +875,32 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
     on: Session = need()): Promise<Receipt> {
     const s = on;
     if (opts.signal?.aborted) throw new PrivateError("INVALID_INPUT", "Cancelled.");
+    if (signing) throw new PrivateError("INVALID_INPUT", "Another payment is still running. Nothing was sent.");
+    const signed: PendingPayment[] = [];
+    let lastStep = true;
+    const mine = {
+      session: s,
+      async note(hash: string) {
+        // Registration moves no money: doing it twice changes nothing.
+        if (kind === "register") return;
+        const p: PendingPayment = { hash, kind, asset, amount, at: new Date().toISOString(), last: lastStep,
+          ...(counterparty ? { counterparty } : {}), ...(hidden?.channel ? { channel: hidden.channel } : {}) };
+        // Upstream signs the next step only after the ledger confirmed the one before.
+        const before = signed.map((x) => x.hash);
+        await updatePending(store, s.owner, (list) => [...list.filter((x) => x.hash !== hash && !before.includes(x.hash)), p]);
+        signed.push(p);
+      },
+    };
+    signing = mine;
+    try { return await runPayment(); } finally { signing = null; }
+
+    async function runPayment(): Promise<Receipt> {
+    if (kind !== "register") {
+      const earlier = await settlePending(s);
+      const same = earlier.confirmed.find(({ payment: p }) => p.kind === kind && p.asset === asset && p.amount === amount && p.counterparty === counterparty);
+      if (same) throw new PrivateError("ALREADY_DONE", "Your earlier payment of the same amount went through after all, so nothing was sent again. If you want to pay it a second time, send it once more.");
+      if (earlier.waiting[0]) throw new PaymentUnconfirmedError(earlier.waiting[0].hash, false);
+    }
     const emit = (e: ProgressEvent) => { try { opts.onProgress?.(e); } catch { /* listener errors are the app's */ } };
     emit({ stage: "preparing" });
     await ensurePoolCode();
@@ -767,7 +912,9 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
     const stopProving = () => { if (proving) { clearInterval(proving.timer); proving = null; } };
     const m = s.m;
     const onUpstream = (ev: Event) => {
-      const stage = (ev as CustomEvent<{ stage?: string }>).detail?.stage;
+      const detail = (ev as CustomEvent<{ stage?: string; current?: number; total?: number }>).detail;
+      const stage = detail?.stage;
+      if (detail?.total !== undefined) lastStep = detail.current === detail.total;
       if (stage === "sign" || stage === "submit") sawSign = true;
       if (stage === "prove") {
         sawProve = true;
@@ -813,32 +960,48 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
         hashes = [...result.hashes];
       }
     } catch (e) {
-      throw mapUpstreamError(e, { proving: sawProve, leftDevice: sawSign });
+      const p = signed[signed.length - 1];
+      if (!p) throw mapUpstreamError(e, { proving: sawProve, leftDevice: sawSign });
+      // Signed, so it may be on its way whatever upstream ran into: the ledger decides.
+      const refused = /sendTransaction failed: Tx(?!BadSeq)\w+/.test(String((e as Error)?.message ?? e));
+      if (p.last && !refused) emit({ stage: "awaiting-confirmation", txHash: p.hash });
+      const seen = refused ? await onLedger(p.hash).catch(() => null) : await waitForLedger(p.hash, opts.signal);
+      if (seen === null) throw new PaymentUnconfirmedError(p.hash, p.last, { cause: e });
+      if (seen.state !== "confirmed" || !p.last) {
+        if (seen.state === "confirmed") await fileReceipt(s.owner, null, [seen.ledger]);
+        await forget(s.owner, p.hash);
+        if (seen.state === "failed") throw new PrivateError("POOL_REFUSED", `Transaction ${p.hash} failed on the ledger.`, { cause: e });
+        throw mapUpstreamError(e, { proving: sawProve, leftDevice: true });
+      }
+      hashes = signed.map((x) => x.hash);
     } finally {
       stopProving();
       target?.removeEventListener(m.TX_PROGRESS_EVENT, onUpstream);
       if (session === s) void s.client.backgroundSync().catch(() => undefined);
     }
     let last = { ledger: 0, at: "" };
-    for (const hash of hashes) {
-      emit({ stage: "awaiting-confirmation", txHash: hash });
-      last = await confirmed(hash, opts.signal);
+    const ledgers: number[] = [];
+    for (const [i, hash] of hashes.entries()) {
+      const final = i === hashes.length - 1;
+      if (final) emit({ stage: "awaiting-confirmation", txHash: hash });
+      const seen = await waitForLedger(hash, opts.signal);
+      if (seen === null) throw new PaymentUnconfirmedError(hash, final);
+      if (seen.state === "failed") {
+        await forget(s.owner, hash);
+        throw new PrivateError("POOL_REFUSED", `Transaction ${hash} failed on the ledger.`);
+      }
+      last = seen;
+      ledgers.push(seen.ledger);
     }
     const txHash = hashes[hashes.length - 1]!;
+    const receipt = receiptFor(s, { kind, asset, amount, ...(counterparty ? { counterparty } : {}), ...(hidden?.channel ? { channel: hidden.channel } : {}) }, hashes, last);
+    await fileReceipt(s.owner, receipt, ledgers);
+    if (signed.length > 0) await updatePending(store, s.owner, (list) => list.filter((p) => !hashes.includes(p.hash) && !signed.some((x) => x.hash === p.hash)));
     // Index the confirmed ledger so the new notes are spendable right away.
     await s.client.sync().catch(() => undefined);
     emit({ stage: "confirmed", txHash, ledger: last.ledger });
-    const receipt: Receipt = {
-      id: txHash, kind, asset, amount, confirmedAt: last.at, ledger: last.ledger, txHash,
-      rows: visibilityRows(kind, asset, amount, s, counterparty, hashes, hidden?.channel),
-    };
-    if (hidden?.channel) receipt.senderHidden = { submittedBy: hidden.channel };
-    if (counterparty) receipt.counterparty = counterparty;
-    const stored = await loadReceipts(s.owner);
-    stored.receipts.unshift(receipt);
-    stored.ownLedgers.push(last.ledger);
-    await saveReceipts(s.owner, stored);
     return receipt;
+    }
   }
 
   function visibilityRows(kind: PaymentKind, asset: PrivateAsset, amount: DecimalAmount, s: Session, counterparty: string | undefined, hashes: string[], relayChannel?: string): Receipt["rows"] {
@@ -1044,9 +1207,20 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
 
     poolCodeStatus: () => ensurePoolCode().then((r) => r.map((x) => ({ pool: x.pool, state: x.state }))),
 
+    async checkPayment(txHash) {
+      const s = need();
+      const r = await settlePending(s);
+      const receipt = (await loadReceipts(s.owner)).receipts.find((x) => x.txHash === txHash);
+      if (receipt) return { state: "confirmed", receipt };
+      if (r.waiting.some((p) => p.hash === txHash)) return { state: "waiting" };
+      if (r.failed.some((p) => p.hash === txHash)) return { state: "failed" };
+      return { state: "not-found" };
+    },
+
     async sync(opts) {
       const s = need();
       opts?.onProgress?.({ stage: "preparing" });
+      if (!signing) await settlePending(s); // before reading notes: its change isn't a payment received
       try { await s.client.sync(); } catch (e) { throw mapUpstreamError(e); }
       await syncPrevious();
       const tip = await rpc<{ sequence: number }>("getLatestLedger", {});
@@ -1170,7 +1344,7 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
         const err = mapUpstreamError(e);
         // Declined, refused before submission, or failed on the ledger: the
         // deposit can't land. Otherwise (no confirmation seen) it might have.
-        const landed = submitted && !(err.code === "WALLET_REJECTED" || (err.code === "POOL_REFUSED" && /failed on the ledger/.test(err.message)));
+        const landed = submitted && !(err instanceof PaymentUnconfirmedError && !err.started) && !(err.code === "WALLET_REJECTED" || (err.code === "POOL_REFUSED" && /failed on the ledger/.test(err.message)));
         throw new MoveIncompleteError(withdrawal, landed ? "unconfirmed" : "not-sent", err);
       }
       return { asset, amount, withdrawal, deposit, rows: moveRows(asset, amount, self, withdrawal, deposit) } satisfies MoveReceipt;
@@ -1244,6 +1418,7 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
         if (!seed) throw new PrivateError("KEYS_MISSING", "The device key is missing.");
         payload.deviceSeed = toBase64(seed);
         seed.fill(0);
+        await store.put(`device-seed-backup:${s.wallet.address}`, s.owner);
       }
       const text = await encryptBackup(payload, passphrase, {
         networkPassphrase: config.networkPassphrase, purpose: s.passkey ? "passkey-account-keys" : "wallet-keys",
@@ -1262,7 +1437,12 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
         try {
           const id = await deviceIdentity(seed);
           if (id.address !== payload.owner) throw new PrivateError("INVALID_INPUT", "The backup file is inconsistent.");
+          await keepCurrentKey(payload.wallet, id.address);
           await sealSecret(store, `device-seed:${payload.wallet}`, seed);
+          if (payload.keySource === "device-key") {
+            await store.put<ShieldedKeySource>(`key-source:${payload.wallet}`, "device-key");
+            await store.put(`device-seed-backup:${payload.wallet}`, payload.owner); // this file is its backup
+          }
         } finally { seed.fill(0); }
       }
       const held = await openSecret(store, "db-key");

@@ -40,7 +40,7 @@ test("only a safe SEP-10 challenge from this anchor for this account is signed",
   assert.equal(typeof await challengeProblem("AAAA", rules()), "string");
 });
 
-function world({ amountIn = "2", asset = "stellar:native", toml, submit = "ok" } = {}) {
+function world({ amountIn = "2", asset = "stellar:native", toml, submit = "ok", now = () => Date.now() } = {}) {
   const ledger = new Set(), calls = [], store = new Map();
   let status = "pending_user_transfer_start";
   const json = (v, s = 200) => new Response(JSON.stringify(v), { status: s });
@@ -50,6 +50,7 @@ function world({ amountIn = "2", asset = "stellar:native", toml, submit = "ok" }
     if (url.pathname === "/auth") return init.method === "POST" ? json({ token: "a.b.c" }) : json({ transaction: await challenge(), network_passphrase: TESTNET });
     if (url.pathname.endsWith("/interactive")) return json({ type: "interactive_customer_info_needed", url: "https://ui.example/x", id: "tx-1" });
     if (url.pathname.endsWith("/transaction")) return json({ transaction: { id: "tx-1", kind: "withdrawal", status, amount_in: amountIn, amount_in_asset: asset, withdraw_anchor_account: server.address, withdraw_memo: "42", withdraw_memo_type: "id" } });
+    if (url.pathname === "/ledgers") return json({ _embedded: { records: [{ closed_at: new Date(now()).toISOString() }] } });
     if (url.pathname.startsWith("/accounts/")) return json({ sequence: "7" });
     if (url.pathname === "/transactions") {
       const tx = fromB64(new URLSearchParams(init.body).get("tx"));
@@ -72,6 +73,24 @@ test("a withdrawal is paid once, also when the answer is lost and the page reloa
   assert.equal(second.txHash, first.txHash);
   assert.equal(w.ledger.size, 1);
   assert.equal(w.calls.filter((c) => c === "POST /transactions").length, 1);
+});
+
+test("two tabs can't pay the same withdrawal at once", async () => {
+  const w = world();
+  const tries = await Promise.allSettled([w.make().pay("tx-1", XLM, "2"), w.make().pay("tx-1", XLM, "2")]);
+  assert.deepEqual(tries.map((t) => t.status), ["fulfilled", "rejected"]);
+  assert.match(tries[1].reason.message, /still running/);
+  assert.equal(w.ledger.size, 1);
+});
+
+test("the payment's time limit comes from Stellar's clock, not this device's", async () => {
+  const ledgerTime = Date.UTC(2027, 0, 1);
+  const w = world({ now: () => ledgerTime });
+  let limit;
+  const sign = w.signer.signTransaction;
+  w.signer.signTransaction = (xdr) => { const b = fromB64(xdr); limit = Number(new DataView(b.buffer, b.byteOffset + 4 + 36 + 4 + 8 + 4 + 8, 8).getBigUint64(0)); return sign(xdr); };
+  await w.make().pay("tx-1", XLM, "2");
+  assert.equal(limit, ledgerTime / 1000 + 180);
 });
 
 test("a changed amount or currency isn't paid", async () => {

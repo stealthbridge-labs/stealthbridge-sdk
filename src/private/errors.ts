@@ -42,6 +42,31 @@ export class MoveIncompleteError extends PrivateError {
   }
 }
 
+/**
+ * `PAYMENT_UNCONFIRMED`: a signed transaction may have reached Stellar, but
+ * its result wasn't seen. Don't offer to pay again: ask `checkPayment(txHash)`
+ * until it answers. Another payment is refused until then.
+ */
+export class PaymentUnconfirmedError extends PrivateError {
+  override readonly name = "PaymentUnconfirmedError";
+  /** Null when the relay stopped answering before it gave a hash. */
+  readonly txHash: string | null;
+  /**
+   * True when the transaction is the payment this call asked for. False when
+   * this call's payment wasn't sent: an earlier one, or a step that only
+   * prepares this one, is still unconfirmed.
+   */
+  readonly started: boolean;
+
+  constructor(txHash: string | null, started: boolean, options?: { cause?: unknown }) {
+    super("PAYMENT_UNCONFIRMED", started
+      ? "The payment was submitted, but Stellar hasn't confirmed it yet. It may still go through: check it before you pay again."
+      : "An earlier transaction isn't confirmed yet, so this payment wasn't sent. Check the earlier one first.", options);
+    this.txHash = txHash;
+    this.started = started;
+  }
+}
+
 /** Whether a caught value is an SDK error, and optionally one with this code. */
 export function isPrivateError(value: unknown, code?: PrivateErrorCode): value is PrivateError {
   return value instanceof PrivateError && (code === undefined || value.code === code);
