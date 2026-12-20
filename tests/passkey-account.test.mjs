@@ -179,7 +179,7 @@ test("account relay: hash on success, typed refusals otherwise", async () => {
   await assert.rejects(call(403, { success: false, error: "POOL_NOT_ALLOWED", errorCode: "POOL_NOT_ALLOWED" }), (e) => isPrivateError(e, "RELAY_REFUSED") && /POOL_NOT_ALLOWED/.test(e.message));
   await assert.rejects(call(429, { success: false, error: "RATE_LIMITED_SESSION", errorCode: "RATE_LIMITED_SESSION" }), (e) => isPrivateError(e, "RELAY_RATE_LIMITED"));
   await assert.rejects(call(503, {}), (e) => isPrivateError(e, "RELAY_UNAVAILABLE"));
-  await assert.rejects(accountRelay("/x", { tokens: fakeTokens(), fetch: async () => { throw new TypeError("offline"); } })({ func: "AAAA", auth: [] }), (e) => isPrivateError(e, "RELAY_UNAVAILABLE"));
+  await assert.rejects(accountRelay("/x", { tokens: fakeTokens(), fetch: async () => { throw new TypeError("offline"); } })({ func: "AAAA", auth: [] }), (e) => isPrivateError(e, "PAYMENT_UNCONFIRMED") && e.txHash === null);
 });
 
 test("mainnet profiles are refused", async () => {

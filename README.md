@@ -366,6 +366,10 @@ const receipts = await client.receipts();               // each row says private
 | Proving | Upstream's prover Web Worker, multi-threaded only on a cross-origin isolated page (about 2x faster on 8 threads). Upstream allows each proof 30 seconds; a timeout before anything was signed is retried once, otherwise it is `PROOF_FAILED` and nothing is sent. |
 | Same keys everywhere | The same account derives the same shielded keys in the browser and in upstream's CLI, checked against fixed vectors (`tests/fixtures/spp-key-vectors.testnet.json`). |
 
+### When the result of a payment isn't seen
+
+If the connection drops after a payment was signed, the call throws `PaymentUnconfirmedError` (`PAYMENT_UNCONFIRMED`) with `txHash`. Don't offer to pay again: the first one may still go through. Ask `client.checkPayment(txHash)`, which answers `confirmed` (with the receipt), `waiting`, `failed` or `not-found`. Until it is known, the client refuses other payments on this device, also after a reload. The record is per device: don't repeat the payment from another one.
+
 ### In Node.js (`@stealthbridge/sdk/private/node`)
 
 The same client for servers, scripts and tests, on Node.js 22 or later. Same proofs, same file checks, same errors, Testnet only. Install `stellar-private-payments@0.5.0` next to the SDK; wallets aren't needed.

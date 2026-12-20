@@ -12,6 +12,7 @@ import { PERSONAL_PASSKEY_TESTNET as P, createPasskeyAccount, openPasskeyAccount
 import { encodeTransaction, encodeAuthEntry, encodeScVal, readInvokeEnvelope, field, toB64, fromB64 } from "../dist/passkey/xdr.js";
 import { FakeAuthenticator } from "./helpers/fake-webauthn.mjs";
 import { profileScVal, FakeChain } from "./helpers/fake-chain.mjs";
+import { signedEnvelope } from "./helpers/signed-envelope.mjs";
 
 const TESTNET = P.networkPassphrase;
 const EURC = P.pools[1];
@@ -34,7 +35,7 @@ beforeEach(() => {
     const m = /\/api\/relay\/(lease|sign|release)$/.exec(u);
     if (m) {
       net.hidden.push(m[1]);
-      return m[1] === "lease" ? Response.json({ channel: CHANNEL, leaseToken: "l" }) : m[1] === "sign" ? Response.json({ signedTxXdr: "SIGNED", hash: HASH }) : new Response(null, { status: 204 });
+      return m[1] === "lease" ? Response.json({ channel: CHANNEL, leaseToken: "l" }) : m[1] === "sign" ? Response.json({ signedTxXdr: signedEnvelope(), hash: HASH }) : new Response(null, { status: 204 });
     }
     const { method, params } = JSON.parse(init.body);
     let result;

@@ -18,7 +18,7 @@
 import { walletAddressFromSalt, validRelayResponse, type RelaySubmission } from "../oz-smart-accounts.js";
 import { decryptBackup, encryptBackup, type BackupPayload } from "../private/backup.js";
 import { deviceIdentity, newDeviceSeed, type DeviceIdentity } from "../private/device-key.js";
-import { PrivateError, isPrivateError } from "../private/errors.js";
+import { PaymentUnconfirmedError, PrivateError, isPrivateError } from "../private/errors.js";
 import { withRelayToken } from "../private/relay-tokens.js";
 import type { RelayTokens } from "../private/relay-tokens.js";
 import { IndexedDbKeyStore, openSecret, sealSecret, type KeyStore } from "../private/keystore.js";
@@ -485,7 +485,7 @@ export function accountRelay(url: string, o: { tokens: RelayTokens; fetch?: type
       }));
     } catch (cause) {
       if (isPrivateError(cause)) throw cause;
-      throw new PrivateError("RELAY_UNAVAILABLE", "The relay didn't answer. Nothing was sent.", { cause });
+      throw new PaymentUnconfirmedError(null, true, { cause }); // it may have submitted before the connection broke
     }
     const body: unknown = await res.json().catch(() => null);
     if (res.ok && validRelayResponse(body) && body.success) return { hash: body.hash, status: body.status };
@@ -642,7 +642,10 @@ export async function deployPasskeyAccount(record: PasskeyAccountRecord, o: Depl
   const expirationLedger = sequence + 120;
   const d = await buildPasskeyDeployment(record, { profile, expirationLedger, ...(o.dailyLimits ? { dailyLimits: o.dailyLimits } : {}) });
   const signed = await signAccountAuthEntry(d.entry, o.guardian, { networkPassphrase: record.networkPassphrase, expirationLedger });
-  const { hash } = await o.relay({ func: d.func, auth: [toB64(encodeAuthEntry(signed))] });
+  const { hash } = await o.relay({ func: d.func, auth: [toB64(encodeAuthEntry(signed))] }).catch((e: unknown) => {
+    // The address is fixed by the passkey and guardian, so trying again can't make a second account.
+    throw e instanceof PaymentUnconfirmedError ? new PrivateError("RELAY_UNAVAILABLE", "The relay didn't answer, so the account may or may not exist yet. Try again.", { cause: e }) : e;
+  });
   const { ledger } = await waitForTransaction(o.rpc, hash);
   if (!(await verifyPasskeyAccount(o.rpc, record, profile))) {
     throw new PrivateError("ACCOUNT_MISMATCH", "The deployed account doesn't read back as yours.");
@@ -845,7 +848,8 @@ export async function preparePasskeyDeposit(rpc: Rpc, account: PasskeyAccount, c
   if (entries.length !== 1 || mine.length !== 1) throw new PrivateError("POOL_REFUSED", "The deposit asks for unexpected authorisations. Nothing was sent.");
   const root = mine[0]!.e.root;
   const sub = root.subs[0];
-  const ok = root.fn.kind === "contract" && root.fn.call.contract === pool.pool && root.fn.call.fn === "transact"
+  // Compared with the call we built, so an RPC can't have the passkey approve another proof or amount.
+  const ok = root.fn.kind === "contract" && bytesEqual(encodeHostFunction({ kind: "invoke", call: root.fn.call }), encodeHostFunction(func))
     && root.subs.length === 1 && sub?.subs.length === 0 && sub.fn.kind === "contract" && sub.fn.call.contract === pool.token
     && sub.fn.call.fn === "transfer" && sub.fn.call.args[0]?.type === "address" && sub.fn.call.args[0].value === account.address
     && sub.fn.call.args[1]?.type === "address" && sub.fn.call.args[1].value === pool.pool

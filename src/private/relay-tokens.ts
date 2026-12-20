@@ -1,7 +1,7 @@
 /**
  * Anonymous relay tokens. The relay that hides your address takes one token
- * per payment instead of the signed-in session, so StealthBridge can't tell
- * whose payment it submits.
+ * per payment instead of the signed-in session, so StealthBridge's
+ * records don't say whose payment it submits.
  *
  * Tokens are blind signatures (RFC 9474, RSABSSA-SHA384-PSS-Deterministic,
  * from `@cloudflare/blindrsa-ts`): this device picks random values, has them
@@ -42,7 +42,10 @@ export interface RelayTokens {
 export interface RelayTokensConfig {
   /**
    * The relay's public key, e.g. "https://…/v1/relay/tokens/key". Read without
-   * the session, so a server can't hand one user a key of their own.
+   * the session. Keys aren't published anywhere users could compare them, so a
+   * dishonest server could still give someone a key of their own and recognise
+   * their tokens: this protects against its records, not against its operator
+   * changing the code (PRIVACY-MODEL.md).
    */
   keyUrl: string;
   /** The app's signed-in route that has a batch signed, e.g. "/api/relay/tokens". */
@@ -70,7 +73,7 @@ function tokenKey(v: unknown): TokenKey | null {
   return ok ? (k as TokenKey) : null;
 }
 
-/** Keeps anonymous relay tokens on this device. The server signs them without seeing them, so it can't tell whose payment a token pays for. */
+/** Keeps anonymous relay tokens on this device. The server signs them without seeing them, so its records don't say whose payment a token pays for. */
 export function createRelayTokens(config: RelayTokensConfig): RelayTokens {
   const store = config.keyStore ?? new IndexedDbKeyStore();
   const target = Math.min(Math.max(1, Math.trunc(config.target ?? 20)), 40);

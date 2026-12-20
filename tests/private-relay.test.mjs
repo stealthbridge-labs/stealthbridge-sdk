@@ -7,6 +7,7 @@ import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { fakeTokens } from "./helpers/relay-tokens.mjs";
 import { createPrivateClient, MemoryKeyStore, isPrivateError } from "../dist/private/index.js";
+import { signedEnvelope } from "./helpers/signed-envelope.mjs";
 
 const TESTNET = "Test SDF Network ; September 2015";
 const POOL = "CPOOL";
@@ -23,7 +24,7 @@ beforeEach(() => {
   relay = {
     calls: [],
     reply: (path) => path === "lease" ? Response.json({ channel: CHANNEL, leaseToken: "lease-1", expiresInSeconds: 300 })
-      : path === "sign" ? Response.json({ signedTxXdr: "SIGNED", hash: HASH })
+      : path === "sign" ? Response.json({ signedTxXdr: signedEnvelope(), hash: HASH })
       : new Response(null, { status: 204 }),
   };
   globalThis.fetch = async (url, init) => {
@@ -88,7 +89,7 @@ test("a hidden send runs as the leased channel while the notes stay the user's",
   assert.equal(hidden.signerAddress, CHANNEL);
   assert.notEqual(hidden.userAddress, undefined);
   assert.notEqual(hidden.userAddress, CHANNEL);
-  assert.deepEqual(log.signed, ["SIGNED"]);
+  assert.deepEqual(log.signed, [signedEnvelope()]);
   assert.deepEqual(receipt.senderHidden, { submittedBy: CHANNEL });
   const submitter = receipt.rows.find((r) => /submitted/.test(r.label));
   assert.equal(submitter.value, CHANNEL);

@@ -204,6 +204,9 @@ async function propose(rpc: Rpc, state: TreasuryState, call: InvokeContract, sou
   if (entries.length !== 1 || mine?.credentials.type !== "address" || mine.credentials.address !== state.address) {
     throw new PrivateError("POOL_REFUSED", "This asks for unexpected authorisations. Nothing was sent.");
   }
+  if (mine.root.fn.kind !== "contract" || !bytesEqual(encodeHostFunction({ kind: "invoke", call: mine.root.fn.call }), encodeHostFunction(func))) {
+    throw new PrivateError("POOL_REFUSED", "The network asked to approve something other than this request. Nothing was sent.");
+  }
   inspect(state, mine.root, profile);
   return { treasury: state.address, func, root: mine.root, nonce: newNonce(), expirationLedger: sim.latestLedger + ledgers, approvals: [] };
 }

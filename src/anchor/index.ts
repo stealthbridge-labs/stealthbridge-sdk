@@ -12,6 +12,7 @@
  */
 import { fromBaseUnits, toBaseUnits } from "../private/amounts.js";
 import { PrivateError } from "../private/errors.js";
+import { exclusive } from "../private/lock.js";
 import type { DecimalAmount, StellarSigner } from "../private/types.js";
 import { toB64, toHex } from "../passkey/xdr.js";
 import { canonicalStellarAccountAddress } from "../wallet.js";
@@ -241,7 +242,16 @@ export function createAnchorClient(config: AnchorClientConfig): AnchorClient {
     return body.successful === true;
   }
 
-  let paying = false;
+  /** Close time (Unix seconds) of Horizon's latest ledger: the network's clock, not this device's. */
+  async function ledgerTime(): Promise<number> {
+    let body: unknown = null;
+    try { const res = await request(`${horizon}/ledgers?order=desc&limit=1`, { signal: AbortSignal.timeout(20_000) }); body = res.ok ? await res.json() : null; } catch (cause) { throw fail("NETWORK", "Stellar didn't answer.", cause); }
+    const records = isObj(body) && isObj(body._embedded) ? body._embedded.records : null;
+    const at = Array.isArray(records) && isObj(records[0]) ? Date.parse(String(records[0].closed_at)) : NaN;
+    if (!Number.isFinite(at)) throw fail("NETWORK", "Stellar didn't answer.");
+    return Math.floor(at / 1000);
+  }
+
   return {
     async assets() {
       const s = await discover();
@@ -272,16 +282,14 @@ export function createAnchorClient(config: AnchorClientConfig): AnchorClient {
     },
 
     async pay(id, asset, amount) {
-      if (paying) throw fail("INVALID_INPUT", "Another payment to the anchor is still running.");
-      paying = true;
-      try {
+      // One payment at a time across tabs: the saved record below must not change while a wallet prompt is open.
+      return exclusive(`anchor:${anchor.homeDomain}:${signer.address}`, async () => {
         const store = journal();
         const key = `stealthbridge-anchor:${anchor.homeDomain}:${signer.address}:${id}`;
-        const now = () => Math.floor(Date.now() / 1000);
         const settle = async (hash: string, maxTime: number): Promise<"paid" | "not-paid"> => {
           for (;;) {
-            // Read the clock first: a "not found" only counts once the time limit had passed before we asked.
-            const over = now() > maxTime + 30;
+            // Read the ledger's time first: a "not found" only counts once the network itself was past the time limit.
+            const over = await ledgerTime() > maxTime;
             const seen = await onLedger(hash);
             if (seen !== null) return seen ? "paid" : "not-paid";
             if (over) return "not-paid";
@@ -305,7 +313,7 @@ export function createAnchorClient(config: AnchorClientConfig): AnchorClient {
         try { const res = await request(`${horizon}/accounts/${signer.address}`, { signal: AbortSignal.timeout(20_000) }); accountState = res.ok ? await res.json() : null; } catch (cause) { throw fail("NETWORK", "Stellar didn't answer.", cause); }
         const sequence = isObj(accountState) ? str(accountState.sequence) : null;
         if (!sequence || !/^\d+$/.test(sequence)) throw fail("NETWORK", "Couldn't read your account from Stellar.");
-        const maxTime = now() + 180;
+        const maxTime = await ledgerTime() + 180;
         const p: ClassicPayment = { source: signer.address, sequence: BigInt(sequence) + 1n, fee: 10_000, maxTime, to: t.payment.to, memo: t.payment.memo, asset, units: toBaseUnits(t.payment.amount) };
         let encoded: ReturnType<typeof encodePayment>;
         try { encoded = encodePayment(p); } catch (cause) { throw fail("ANCHOR_UNTRUSTED", `${anchor.name} sent payment details that can't be used.`, cause); }
@@ -325,7 +333,7 @@ export function createAnchorClient(config: AnchorClientConfig): AnchorClient {
         }
         if (await settle(hash, maxTime) !== "paid") throw fail("NETWORK", `Stellar didn't accept the payment${rejected ? ` (${rejected})` : ""}. Nothing was paid.`);
         return { txHash: hash };
-      } finally { paying = false; }
+      }, () => fail("INVALID_INPUT", "Another payment to the anchor is still running, maybe in another tab. Nothing was paid by this one."));
     },
   };
 }

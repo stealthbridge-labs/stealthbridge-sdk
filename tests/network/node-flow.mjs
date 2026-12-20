@@ -54,8 +54,8 @@ try {
     say("send 2 XLM privately", { tx: (await c.sendPrivately(recipient, "XLM", "2")).txHash });
     say("withdraw 1 XLM", { tx: (await c.withdraw(address, "XLM", "1")).txHash });
     const left = await shielded(c);
-    // The pool may keep a fee on each of the two spends: 0.1 XLM on Testnet, nothing on the local deployment.
-    assert([2, 1.8].includes(left), `the sender should have 2 XLM left, or 1.8 after the Testnet pool's fees; has ${left}`);
+    // 5 - 2 - 1, less the pool's fee on each of the two spends: 0.1 XLM on Testnet, 0.0001 where spp_e2e.sh deploys it (--fee 1000).
+    assert.equal(left, local ? 1.9998 : 1.8, "what the sender has left");
   });
   // The same folder opened again: the encrypted key file and database must still fit together.
   await as("recipient", async (c) => {
