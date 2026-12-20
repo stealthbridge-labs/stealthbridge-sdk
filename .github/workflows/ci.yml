@@ -32,6 +32,8 @@ jobs:
       - name: Verify package version compatibility
         run: npm run check:version
       - run: npm run verify
+      - name: The Next.js starter builds with the packed packages
+        run: node scripts/build-starter.mjs "$RUNNER_TEMP/starter"
       - name: API reference (fails on an undocumented export, a broken link or a missing error code)
         run: npm run docs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -39,5 +41,10 @@ jobs:
           name: api-reference
           path: artifacts/docs
           if-no-files-found: error
+      - name: Key handling in Chromium, Firefox and WebKit
+        run: |
+          npm ci --prefix tests/browser --ignore-scripts --no-audit --no-fund
+          (cd tests/browser && npx playwright install --with-deps chromium firefox webkit)
+          node tests/browser/keys.mjs
       - name: Reject privacy pin drift from the canonical contracts lock
         run: node scripts/check-privacy-lock.mjs

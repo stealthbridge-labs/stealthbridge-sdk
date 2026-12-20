@@ -15,6 +15,7 @@ export { UPSTREAM_VERSION, UPSTREAM_PIN } from "./upstream.js";
 export { PROVER_ISOLATION_HEADERS, proverEnvironment } from "./isolation.js";
 export type { ProverEnvironment } from "./isolation.js";
 export { TESTNET_POOLS, withStealthBridgePools } from "./deployment.js";
+export { TESTNET_DEPLOYMENT } from "./testnet-deployment.js";
 export { loadVerifiedUpstream, ARTIFACT_CACHE } from "./verified-upstream.js";
 export type { VerifiedUpstreamOptions, VerifiedUpstream, ArtifactManifest } from "./verified-upstream.js";
 export { UPSTREAM_ARTIFACTS } from "./upstream-artifacts.js";

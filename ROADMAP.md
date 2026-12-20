@@ -68,7 +68,7 @@ The SDK does not own account identity, organization membership, database persist
 
 ### Phase 4 — Cash-out
 
-- Add SEP-24/SEP-31 anchor support only after a real provider integration and its supported authentication/consent model are agreed.
+- SEP-24 works on Testnet with Stellar's test anchor (`@stealthbridge/sdk/anchor`). Other anchors and SEP-31 wait for an agreed provider and the owner's review of [docs/anchors.md](docs/anchors.md).
 - Distinguish Stellar withdrawal confirmation from fiat payout completion.
 - Document what regulated partners learn and what the SDK cannot verify on a user's behalf.
 

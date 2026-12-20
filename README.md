@@ -30,6 +30,7 @@
 - [Passkey accounts (Phase 1b)](#passkey-accounts-phase-1b)
 - [Business payouts](#business-payouts-stealthbridgesdkbusiness)
 - [Business treasury](#business-treasury-stealthbridgesdktreasury)
+- [Cash in and out](#cash-in-and-out-stealthbridgesdkanchor)
 - [Errors](#errors)
 - [Private payments (`@stealthbridge/sdk/private`)](#private-payments-stealthbridgesdkprivate)
 - [React and command line](#react-and-command-line)
@@ -280,6 +281,23 @@ await executeProposal(rpc, p, signer);              // anyone can pay the fee
 
 Approvals travel in that text, so no server collects them. Put it after `#` in a link: browsers don't send that part. It holds only what the ledger shows once it is carried out. A deposit's proof can go stale when the pool gets busy; propose again if Stellar refuses it.
 
+## Cash in and out (`@stealthbridge/sdk/anchor`)
+
+Local money through an anchor (SEP-10 and SEP-24). Testnet only, and only Stellar's test anchor is turned on. **None of this is private:** the anchor learns who the user is, and the payment between the user's account and the anchor is public.
+
+```ts
+import { ANCHORS, createAnchorClient } from "@stealthbridge/sdk/anchor";
+
+const anchor = createAnchorClient({ anchor: ANCHORS.testAnchor, signer: client.walletSigner()!, networkPassphrase, horizonUrl });
+await client.withdraw(myAccount, "XLM", "5");                         // public: private balance → my account
+const { url, transfer } = await anchor.start("withdrawal", { code: "XLM", issuer: null }, "5");
+window.open(url, "_blank", "noopener");                               // the anchor asks who the user is
+const t = await anchor.transfer(transfer.anchorTransactionId, "withdrawal");
+if (t.payment) await anchor.pay(transfer.anchorTransactionId, { code: "XLM", issuer: null }, t.payment.amount); // public, never paid twice
+```
+
+Store or report only `transfer` (anchor, id, kind, status). Passkey accounts can't use anchors yet. Other anchors and business payouts: [docs/anchors.md](https://github.com/stealthbridge-labs/stealthbridge-sdk/blob/main/docs/anchors.md).
+
 ## Errors
 
 | Error | When |
@@ -303,17 +321,17 @@ npm install @stealthbridge/sdk stellar-private-payments@0.5.0 \
   @creit-tech/stellar-wallets-kit@npm:@jsr/creit-tech__stellar-wallets-kit@2.8.0
 ```
 
-Serve the pinned package's `js/` and `dist/` folders (`node_modules/stellar-private-payments/`) from your origin, e.g. under `/spp/`, pass that folder as `upstreamBaseUrl`, and pass the deployment's `deployments.json` from the pinned upstream commit. The SDK fetches every file of the upstream client itself (JavaScript, WebAssembly, workers), checks each against the sha256 pinned in the SDK (`UPSTREAM_ARTIFACTS`, generated from the npm tarball whose integrity the privacy lock pins) and only then runs it; circuit files are checked the same way inside the prover worker, and the circuit lock is the pinned `circuits.json`. A file that differs is refused with `ARTIFACT_MISMATCH` and nothing is signed or sent. Verified code is cached in Cache Storage under its sha256 and re-hashed on every read.
+Serve the pinned package's `js/` and `dist/` folders (`node_modules/stellar-private-payments/`) from your origin, e.g. under `/spp/`, pass that folder as `upstreamBaseUrl`. The SDK fetches every file of the upstream client itself (JavaScript, WebAssembly, workers), checks each against the sha256 pinned in the SDK (`UPSTREAM_ARTIFACTS`, generated from the npm tarball whose integrity the privacy lock pins) and only then runs it; circuit files are checked the same way inside the prover worker, and the circuit lock is the pinned `circuits.json`. A file that differs is refused with `ARTIFACT_MISMATCH` and nothing is signed or sent. Verified code is cached in Cache Storage under its sha256 and re-hashed on every read.
 
 ```ts
-import { createPrivateClient, isPrivateError, TESTNET_POOLS, withStealthBridgePools } from "@stealthbridge/sdk/private";
+import { createPrivateClient, isPrivateError, TESTNET_DEPLOYMENT, TESTNET_POOLS } from "@stealthbridge/sdk/private";
 
 const client = createPrivateClient({
   network: "testnet",
   rpcUrl: "https://soroban-testnet.stellar.org",
   horizonUrl: "https://horizon-testnet.stellar.org",   // optional: public balances
   networkPassphrase: "Test SDF Network ; September 2015",
-  deployment: withStealthBridgePools(deployment),      // upstream deployments.json + our USDC pool
+  deployment: TESTNET_DEPLOYMENT,                       // upstream's pinned deployment + our USDC pool
   pools: TESTNET_POOLS,                                 // { XLM, EURC: upstream's pools, USDC: StealthBridge's }
   upstreamBaseUrl: "/spp/",                             // the package's js/ and dist/, verified before use
   wallets: { walletConnect: { projectId, name, description, url, icons } },
@@ -441,6 +459,8 @@ Browser end-to-end test and proving benchmark: `tests/browser/run.mjs` (local qu
 - [`@stealthbridge/cli`](https://github.com/stealthbridge-labs/stealthbridge-sdk/tree/main/packages/cli): the `stealthbridge` command, for people, scripts and monitoring.
 
 Both have the same version number as the SDK.
+
+A complete Next.js app to copy: [`examples/nextjs-starter`](https://github.com/stealthbridge-labs/stealthbridge-sdk/tree/main/examples/nextjs-starter).
 
 ## Security and privacy rules
 

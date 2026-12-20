@@ -978,6 +978,7 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
       return connectSigner(walletId, signer, { hardware: spec.kind === "hardware", name: spec.name });
     },
     capabilities: () => session?.caps ?? null,
+    walletSigner: () => (session && !session.passkey ? session.wallet : null),
     async disconnect() { await disconnect(); await wallets.disconnect(); },
 
     async getShieldedAddress(): Promise<ShieldedAddress> {
