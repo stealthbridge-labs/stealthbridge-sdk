@@ -142,6 +142,8 @@ export interface PrivateClientConfig {
    * SDK: prefer `upstreamBaseUrl`. Test hook.
    */
   loadUpstream?: () => Promise<UpstreamModule>;
+  /** Set by `@stealthbridge/sdk/private/node`: where upstream's progress events arrive and how its database is removed outside a browser. */
+  host?: { events: EventTarget; clearStorage(): Promise<void> };
   /** Test hook for verified loading (`upstreamBaseUrl`): manifest, fetch, module import, object URLs, cache. */
   verifiedLoader?: Omit<VerifiedUpstreamOptions, "baseUrl" | "circuitsBaseUrls">;
 }
@@ -774,7 +776,7 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
         else if (stage === "submit") emit({ stage: "submitting" });
       }
     };
-    const target = typeof window !== "undefined" ? window : null;
+    const target: EventTarget | null = config.host?.events ?? (typeof window !== "undefined" ? window : null);
     target?.addEventListener(m.TX_PROGRESS_EVENT, onUpstream);
     let hashes: string[];
     // Pause background sync while this operation runs: on a slow device it
@@ -1265,6 +1267,7 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
     async forgetKeys() {
       await disconnect();
       await store.clear();
+      if (config.host) return config.host.clearStorage();
       const root = await (globalThis.navigator?.storage?.getDirectory?.() ?? Promise.resolve(null)).catch(() => null);
       if (root) {
         for await (const name of (root as unknown as { keys(): AsyncIterable<string> }).keys()) {

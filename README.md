@@ -347,6 +347,28 @@ const receipts = await client.receipts();               // each row says private
 | Proving | Upstream's prover Web Worker, multi-threaded only on a cross-origin isolated page (about 2x faster on 8 threads). Upstream allows each proof 30 seconds; a timeout before anything was signed is retried once, otherwise it is `PROOF_FAILED` and nothing is sent. |
 | Same keys everywhere | The same account derives the same shielded keys in the browser and in upstream's CLI, checked against fixed vectors (`tests/fixtures/spp-key-vectors.testnet.json`). |
 
+### In Node.js (`@stealthbridge/sdk/private/node`)
+
+The same client for servers, scripts and tests, on Node.js 22 or later. Same proofs, same file checks, same errors, Testnet only. Install `stellar-private-payments@0.5.0` next to the SDK; wallets aren't needed.
+
+```ts
+import { createAccount, createNodePrivateClient } from "@stealthbridge/sdk/private/node";
+
+const { client, keys, close } = await createNodePrivateClient({ directory: "./data", passphrase, create: true, bootnodeUrl });
+const account = await createAccount(keys);               // or createAccount(keys, "S…") to import, openAccount(keys) later
+await client.connectSigner("local-key", account);        // the account needs some test XLM
+await client.shield("XLM", "5");
+await client.sendPrivately(recipient, "XLM", "2");
+await close();                                           // ends the workers; without it the process keeps running
+```
+
+- **Keys:** one file, `keys.json` (mode 0600), encrypted as a whole with AES-256-GCM under a key from your passphrase (Argon2id, the backup file's cost). Nothing is written unencrypted. Upstream's note database sits next to it and is encrypted by upstream. Without the passphrase or a backup, the private balance is lost.
+- **Who can see what:** whoever runs the process can spend its money and read its payments. Use it for your own funds, never to hold keys for your users.
+- **One at a time:** one client per process and one process per folder.
+- **Memory:** proving needs about 1 GB and uses every core; limit it with `proverThreads`.
+
+A complete script: [`examples/node/send.mjs`](https://github.com/stealthbridge-labs/stealthbridge-sdk/blob/main/examples/node/send.mjs).
+
 ### When the pools are redeployed
 
 Upstream redeploys its Testnet pools when it changes the trusted setup (its next, larger ceremony is planned). Notes do not move by themselves: a user's notes stay in the pools they were made in, and only the pools' verifiers know the old proving keys. So after a redeploy the app reads both deployments and lets the user move their funds across.
@@ -407,6 +429,8 @@ proverEnvironment();   // { crossOriginIsolated, sharedMemory, cores, expected: 
 ```
 
 The `./private` entry is browser-only: its module graph imports only its own files and the two optional peers (checked by `tests/private-exports.test.mjs`). The rest of the package (`@stealthbridge/sdk`) is the typed API client.
+
+The whole flow in Node on a local Stellar network, with the pinned contracts: `npm run build && tests/network/run-local.sh ../stealthbridge-contracts`.
 
 Browser end-to-end test and proving benchmark: `tests/browser/run.mjs` (local quickstart, or `--network testnet --pool C…` with fresh friendbot keys; `--vectors-only` for the same-keys check).
 

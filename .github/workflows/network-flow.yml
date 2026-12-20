@@ -1,0 +1,62 @@
+# The private flow through the SDK's Node client, with real proofs: register,
+# shield, private send, receive, withdraw. On demand and for release branches,
+# because it builds the pinned contracts and downloads the released circuits.
+name: Network flow
+on:
+  workflow_dispatch:
+    inputs:
+      network:
+        type: choice
+        options: [local, testnet]
+        default: local
+  push:
+    branches: ["release/**"]
+permissions:
+  contents: read
+concurrency:
+  group: network-flow-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  STELLAR_CLI_VERSION: "30.0.1"
+  STELLAR_CLI_SHA256: "48c70074020e09af0a3ebbd2bf62d53c9aec47935e49a112d3cd90fb4e37658f"
+jobs:
+  local:
+    if: ${{ github.event_name == 'push' || inputs.network == 'local' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          repository: stealthbridge-labs/stealthbridge-contracts
+          path: contracts
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - run: npm ci --ignore-scripts --no-audit --no-fund && npm run build
+      - name: Install Stellar CLI (digest-pinned release asset)
+        run: |
+          asset="stellar-cli-${STELLAR_CLI_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          curl -fsSL --retry 3 -o "$asset" "https://github.com/stellar/stellar-cli/releases/download/v${STELLAR_CLI_VERSION}/${asset}"
+          echo "${STELLAR_CLI_SHA256}  ${asset}" | sha256sum -c -
+          mkdir -p "$HOME/.local/bin" && tar -xzf "$asset" -C "$HOME/.local/bin" stellar
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: tests/network/run-local.sh contracts "$RUNNER_TEMP/network"
+  testnet:
+    # Throwaway Friendbot accounts made in the run; no stored keys.
+    if: ${{ inputs.network == 'testnet' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - run: npm ci --ignore-scripts --no-audit --no-fund && npm run build
+      - run: tests/network/fetch-client.sh "$RUNNER_TEMP/client"
+      - run: node tests/network/node-flow.mjs testnet --client "$RUNNER_TEMP/client/package" --bootnode https://stealthbridge-backend.vercel.app/v1/history
