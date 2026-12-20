@@ -57,6 +57,7 @@ Keys, notes, witnesses and proofs never leave the device through this package.
 
 | Version | npm dist-tag | Status |
 | --- | --- | --- |
+| `0.5.0-beta.3` | `beta` | Cash in and out through a Testnet anchor (`/anchor`), private payments in Node (`/node`), and payments that can't be sent twice after a lost connection. |
 | `0.5.0-beta.2` | `beta` | Business payouts (`/business`), the team treasury (`/treasury`) and payment proofs for auditors. |
 | `0.5.0-beta.1` | `beta` | A dedicated recovery key for passkey accounts (`createRecoveryKey`) and a sign-in key for users without a wallet. |
 | `0.5.0-beta.0` | `beta` | Anonymous relay tokens (`createRelayTokens`): the relays no longer see which signed-in user a payment came from. For testing the app; `0.5.0` follows. |

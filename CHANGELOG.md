@@ -2,6 +2,24 @@
 
 Notable user-visible SDK changes are recorded here. Versions follow [Semantic Versioning](https://semver.org/) once release publication is authorized.
 
+## 0.5.0-beta.3
+
+### Minor Changes
+
+- 5445e34: New entry `@stealthbridge/sdk/anchor`: local money in and out through a SEP-24 anchor on Testnet, with `client.walletSigner()` to sign for it. It checks the anchor's sign-in request before the wallet sees it, pays only the amount the user was shown, and never pays a withdrawal twice. New error codes `ANCHOR_UNAVAILABLE` and `ANCHOR_UNTRUSTED`.
+- 881eb88: Private payments in Node.js: `@stealthbridge/sdk/private/node` runs the same client on Node 22 or later, with proving in worker threads and the keys in one encrypted file (mode 0600). Every file of the proving client is still checked against the pinned hashes before it runs.
+- d88100f: New packages with the same version as the SDK: `@stealthbridge/react` (hooks for wallet, private balance, private payments and receipts) and `@stealthbridge/cli` (`stealthbridge` command: keys, balance, shield, send, withdraw, and checks of the history service and the privacy lock). Every public export is documented, with an API reference and an errors page built in CI.
+- ac85765: `TESTNET_DEPLOYMENT` in `@stealthbridge/sdk/private`: the pinned Testnet deployment, so apps no longer copy upstream's `deployments.json`. New example: `examples/nextjs-starter`.
+
+### Patch Changes
+
+- 69e9301: A lost connection no longer leads to paying twice. Each payment is written down on the device before it is sent. If its result isn't seen, the call throws `PaymentUnconfirmedError` (`PAYMENT_UNCONFIRMED`) with the transaction hash, `checkPayment(txHash)` says what became of it, and no other payment starts until that is known.
+  
+  - `restoreKeys` refuses to replace a private key that isn't backed up and may hold money.
+  - A wallet that fails to sign once (`WALLET_FAILED`) no longer opens a different, empty private balance.
+  - Cash-out can't pay the partner twice from two tabs, and uses Stellar's clock instead of the device's.
+  - Passkey and treasury deposits check that the approval matches the request exactly.
+
 ## 0.5.0-beta.2
 
 ### Minor Changes
