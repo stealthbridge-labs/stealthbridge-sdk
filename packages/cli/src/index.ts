@@ -43,6 +43,10 @@ Options: --asset XLM|EURC|USDC (default XLM)  --json  --dir FOLDER  --rpc URL  -
 Passphrase: typed when asked, or STEALTHBRIDGE_PASSPHRASE. It is never a flag.
 Exit codes: 0 done  1 failed, nothing was sent  2 wrong usage  3 may have been sent: check the balance first`;
 
+function ledgerCount(value: unknown): number | null {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= 0xffff_ffff ? value : null;
+}
+
 class Usage extends Error {}
 const SENT = new Set<ProgressEvent["stage"]>(["submitting", "awaiting-confirmation", "confirmed"]);
 const STAGE: Partial<Record<ProgressEvent["stage"], string>> = {
@@ -164,10 +168,19 @@ export async function main(argv: string[], io: Io): Promise<number> {
       }
       case "history check": {
         args();
-        const r = await io.fetch(`${o.history.replace(/\/$/, "")}/health`);
-        const h = (await r.json().catch(() => null)) as { ready?: boolean; archivedTip?: number; lagLedgers?: number } | null;
-        const ok = r.ok && h?.ready === true;
-        say(ok ? `Ready. Archived through ledger ${h.archivedTip}, ${h.lagLedgers} behind.` : "Not ready. New devices can't catch up on older pool history right now.", { ok, archivedTip: h?.archivedTip ?? null, lagLedgers: h?.lagLedgers ?? null });
+        const r = await io.fetch(`${o.history.replace(/\/$/, "")}/health`, {
+          signal: AbortSignal.timeout(15_000),
+          cache: "no-store",
+        }).catch(() => null);
+        const h = await r?.json().catch(() => null) as { ready?: unknown; archivedTip?: unknown; lagLedgers?: unknown } | null;
+        const archivedTip = ledgerCount(h?.archivedTip);
+        const lagLedgers = ledgerCount(h?.lagLedgers);
+        const ok = r?.ok === true && h?.ready === true && archivedTip !== null && archivedTip > 0 && lagLedgers !== null;
+        const message = ok
+          ? `Ready. Archived through ledger ${archivedTip}, ${lagLedgers} behind.`
+          : h?.ready === false ? "Not ready. New devices can't catch up on older pool history right now."
+            : "Could not verify the history service's progress. Try again later.";
+        say(message, { ok, archivedTip, lagLedgers });
         return ok ? EXIT.ok : EXIT.failed;
       }
       case "lock check": {

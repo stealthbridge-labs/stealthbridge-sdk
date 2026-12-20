@@ -31,6 +31,8 @@ The first command that needs your balance reads the pool's history, which can ta
 
 `stealthbridge history check` and `stealthbridge lock check` are useful in monitoring: is the pool history service up to date, and do the pools still run the reviewed code?
 
+The history check waits up to 15 seconds. Exit 0 requires a ready response with a positive archive tip and a nonnegative ledger lag. Unknown progress returns exit 1. In JSON output, missing or invalid counts are `null`.
+
 ## What is private
 
 - `send` hides the recipient and the amount. Your account pays the network fee, so anyone can see that it used the pool.
