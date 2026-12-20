@@ -17,14 +17,16 @@ import { createRpcPool, rpcUrlList } from "./rpc-pool.js";
 import { checkPoolCode, lockedPoolCode, type PoolCodeStatus } from "./pool-code.js";
 import { decodeWalletSignature, keyDerivationMessage, toBase64, verifySep53 } from "./sep53.js";
 import type {
-  Balances, DecimalAmount, MoveOptions, MoveReceipt, OperationOptions, PaymentKind, PrivateAsset, PrivateClient, ProgressEvent,
+  Balances, DecimalAmount, MoveOptions, MoveReceipt, OperationOptions, PaymentKind, PaymentProof, PrivateAsset, PrivateClient, ProgressEvent,
   Receipt, ShieldedAddress, ShieldedKeySource, StellarNetwork, StellarSigner, WalletCapabilities, WalletId, WalletOption,
 } from "./types.js";
 import { isPinnedCircuitLock, loadVerifiedUpstream, pinnedCircuitLock, type VerifiedUpstreamOptions } from "./verified-upstream.js";
 import { loadUpstream, type UpstreamAccount, type UpstreamClient, type UpstreamExecuteResult, type UpstreamModule, type UpstreamNote, type UpstreamSigner, type UpstreamStorage } from "./upstream.js";
 import { WALLETS, WalletKitAdapter, walletError, type WalletKitOptions } from "./wallets.js";
 import { accountRelay, preparePasskeyDeposit, simulate, type PasskeyAccount } from "../passkey/account.js";
-import { decodeScVal, fromB64, readInvokeEnvelope } from "../passkey/xdr.js";
+import { decodeScVal, fromB64, readInvokeEnvelope, toHex, type InvokeContract, type ScVal } from "../passkey/xdr.js";
+import { strkeyPayload } from "../wallet.js";
+import { MAX_PROOF_PAYMENTS, checkProofRequest, parsePaymentProof, proofReport } from "./disclosure.js";
 
 const PUBLIC_PASSPHRASE = "Public Global Stellar Network ; September 2015";
 
@@ -206,7 +208,23 @@ interface Session {
   passkey?: PasskeyAccount;
 }
 
-interface StoredReceipts { receipts: Receipt[]; seenNotes: string[]; ownLedgers: number[] }
+interface StoredReceipts {
+  receipts: Receipt[]; seenNotes: string[]; ownLedgers: number[];
+  /** Note id → the account paying a deposit prepared here (`prepareDepositFrom`): public, so never shown as a private payment. */
+  paidBy?: Record<string, string>;
+}
+
+/** Every 256-bit number in a pool call's public proof inputs, as upstream writes note ids. The new notes' commitments are among them. */
+function proofFields(call: InvokeContract): string[] {
+  const out: string[] = [];
+  const walk = (v: ScVal): void => {
+    if (v.type === "vec") v.value.forEach(walk);
+    else if (v.type === "map") v.value.forEach(([, x]) => walk(x));
+    else if (v.type === "raw" && v.value.length === 36 && v.value[3] === 11) out.push(`0x${toHex(v.value.subarray(4))}`); // SCV_U256
+  };
+  walk(call.args[0]!);
+  return out;
+}
 
 /** Marker of a file refused by the SDK's artifact check (verified-upstream.ts). */
 const ARTIFACT_MISMATCH = /\bARTIFACT_MISMATCH\b/;
@@ -582,6 +600,34 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
       if (hash !== null) return hash;
       return result!;
     } finally { acct.free(); }
+  }
+
+  /**
+   * The pool `transact` upstream builds for a deposit, with `payer` as sender.
+   * Built and simulated for a stand-in that can pay (see `standInFor`), and
+   * stopped before anything is signed.
+   */
+  async function depositCallFor(s: Session, pool: string, units: bigint, payer: string): Promise<InvokeContract> {
+    const p = config.deployment.pools.find((x) => x.poolContractId === pool);
+    const standIn = p?.asset.kind === "classic" && p.asset.issuer ? p.asset.issuer : s.passkey?.guardian ?? s.wallet.address;
+    let call: InvokeContract | null = null;
+    const refuse = async (): Promise<string> => { throw new PrivateError("UNSUPPORTED_WALLET", "Only the deposit transaction is expected here."); };
+    const acct = await s.client.account({ networkPassphrase: config.networkPassphrase, userAddress: s.owner, signerAddress: standIn }, {
+      getPublicKey: async () => standIn, signMessage: refuse, signAuthEntry: refuse,
+      async signTransaction(xdr) {
+        const { func } = readInvokeEnvelope(fromB64(xdr));
+        if (func.kind === "invoke" && func.call.contract === pool && func.call.fn === "transact" && func.call.args.length === 3) {
+          call = { contract: pool, fn: "transact", args: [func.call.args[0]!, func.call.args[1]!, { type: "address", value: payer }] };
+        }
+        throw Object.assign(new Error("deposit handed over"), { code: "DEPOSIT_HANDOFF" });
+      },
+    });
+    try {
+      const up = await acct.pool({ poolContract: pool });
+      try { await up.deposit(units); } catch (e) { if (!call) throw mapUpstreamError(e); } finally { up.free(); }
+    } finally { acct.free(); }
+    if (!call) throw new PrivateError("POOL_REFUSED", "The deposit couldn't be prepared. Nothing was sent.");
+    return call;
   }
 
   /** Public balances of a contract account: each pool token's `balance(account)`, simulated. */
@@ -1009,6 +1055,19 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
             seen.add(n.id);
             if (own.has(n.createdAtLedger) || n.amount === 0n) continue; // change or our own deposit
             fresh++;
+            const payer = stored.paidBy?.[n.id.toLowerCase()];
+            if (payer) {
+              stored.receipts.unshift({
+                id: `note:${n.id}`, kind: "shield", asset, amount: fromBaseUnits(n.amount),
+                confirmedAt: new Date().toISOString(), ledger: n.createdAtLedger, txHash: "", counterparty: payer,
+                rows: [
+                  { label: "Amount moved into your private balance", value: `${fromBaseUnits(n.amount)} ${asset}`, visibility: "public" },
+                  { label: "Paid by", value: payer, visibility: "public" },
+                  { label: "Ledger", value: String(n.createdAtLedger), visibility: "public" },
+                ],
+              });
+              continue;
+            }
             stored.receipts.unshift({
               id: `note:${n.id}`, kind: "private-receive", asset, amount: fromBaseUnits(n.amount),
               confirmedAt: new Date().toISOString(), ledger: n.createdAtLedger, txHash: "",
@@ -1109,6 +1168,60 @@ export function createPrivateClient(config: PrivateClientConfig): PrivateClient 
     },
 
     async receipts() { return (await loadReceipts(need().owner)).receipts; },
+
+    async provePayments(receiptIds, request) {
+      const s = need();
+      const req = checkProofRequest(request);
+      const mine = new Map((await loadReceipts(s.owner)).receipts.map((r) => [r.id, r]));
+      const byAsset = new Map<PrivateAsset, string[]>();
+      for (const id of new Set(receiptIds)) {
+        const r = mine.get(id);
+        if (!r || r.kind !== "private-receive" || !id.startsWith("note:")) throw new PrivateError("INVALID_INPUT", "Only private payments you received can be proved.");
+        byAsset.set(r.asset, [...(byAsset.get(r.asset) ?? []), id.slice("note:".length)]);
+      }
+      if (byAsset.size === 0) throw new PrivateError("INVALID_INPUT", "Choose at least one payment.");
+      const Request = s.m.DisclosureRequest;
+      const out: PaymentProof[] = [];
+      for (const [asset, notes] of byAsset) {
+        const pool = await s.account.pool({ poolContract: poolFor(asset) });
+        try {
+          if (!Request || !pool.disclose) throw new PrivateError("PROOF_FAILED", "This version of the private payments client can't prove payments.");
+          for (let i = 0; i < notes.length; i += MAX_PROOF_PAYMENTS) {
+            let receipt;
+            try { receipt = await pool.disclose(new Request(notes.slice(i, i + MAX_PROOF_PAYMENTS), req.auditor, req.identityHex, req.purpose, req.request)); } catch (e) { throw mapUpstreamError(e, { proving: true }); }
+            if (!receipt) throw new PrivateError("POOL_REFUSED", "This account isn't registered with the pool yet, so it can't prove payments.");
+            out.push({ v: 1, type: "stealthbridge-payment-proof", asset, receipt: receipt.toJSON() as Record<string, unknown> });
+          }
+        } finally { pool.free(); }
+      }
+      return out;
+    },
+
+    async verifyPaymentProof(proof) {
+      const parsed = parsePaymentProof(proof, config.pools);
+      const m = await modRetry();
+      if (!m.verifySelectiveDisclosure) throw new PrivateError("PROOF_FAILED", "This version of the private payments client can't check proofs.");
+      let r;
+      try {
+        r = await m.verifySelectiveDisclosure(config.rpcUrl, JSON.stringify(parsed.receipt), parsed.vkHash, {
+          contractConfig: config.deployment, circuitsBaseUrl: currentCircuitsBase, circuitLock: currentLock,
+          ...(config.proverWorkerUrl ? { proverWorkerUrl: config.proverWorkerUrl } : {}),
+        });
+      } catch (e) { throw mapUpstreamError(e); }
+      return proofReport(parsed, { contextValid: r.contextVerified, proofValid: r.proofVerified, poolStateKnown: r.knownRootStatus, spent: [...r.spentNullifierIndices].map(Number) });
+    },
+
+    async prepareDepositFrom(payer, asset, amount) {
+      const s = need();
+      if (!strkeyPayload(payer)) throw new PrivateError("INVALID_INPUT", "The paying account must be a Stellar account (G…) or contract (C…).");
+      const units = toBaseUnits(amount);
+      await ensurePoolCode();
+      const call = await depositCallFor(s, poolFor(asset), units, payer);
+      const stored = await loadReceipts(s.owner);
+      stored.paidBy = { ...stored.paidBy, ...Object.fromEntries(proofFields(call).map((id) => [id, payer])) };
+      await saveReceipts(s.owner, stored);
+      return call;
+    },
 
     async backupKeys(passphrase) {
       const s = need();

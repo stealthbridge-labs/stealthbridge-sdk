@@ -1,6 +1,6 @@
 {
   "name": "@stealthbridge/sdk",
-  "version": "0.5.0-beta.1",
+  "version": "0.5.0-beta.2",
   "description": "Private USDC and EURC payments on Stellar: zero-knowledge shielded-pool payments (Stellar Private Payments) from any Stellar wallet or a passkey smart account, plus typed StealthBridge API clients. Testnet.",
   "keywords": [
     "stellar",
@@ -45,6 +45,16 @@
       "types": "./dist/passkey/index.d.ts",
       "import": "./dist/passkey/index.js",
       "default": "./dist/passkey/index.js"
+    },
+    "./business": {
+      "types": "./dist/business/index.d.ts",
+      "import": "./dist/business/index.js",
+      "default": "./dist/business/index.js"
+    },
+    "./treasury": {
+      "types": "./dist/treasury/index.d.ts",
+      "import": "./dist/treasury/index.js",
+      "default": "./dist/treasury/index.js"
     }
   },
   "sideEffects": false,

@@ -64,10 +64,12 @@ assert.equal("sign" in browserClient, false);
 assert.match(SDK_VERSION, /^0\.[0-9]+(\.[0-9]+)?(-[0-9A-Za-z.-]+)?$/);
 
 assert.deepEqual(Object.keys(await import("@stealthbridge/sdk")).sort(), [
+  "ASSIGNABLE_ROLES",
   "AmountError",
   "ApiError",
   "AssetAmount",
   "BUSINESS_CONFIDENTIAL_TOKEN",
+  "LINK_TOKEN",
   "OZ_SMART_ACCOUNTS_TESTNET",
   "PERSONAL_SHIELDED_POOL",
   "PrivacyRailUnavailableError",
@@ -79,6 +81,7 @@ assert.deepEqual(Object.keys(await import("@stealthbridge/sdk")).sort(), [
   "canonicalMuxedAccountAddress",
   "canonicalMuxedContractAddress",
   "canonicalStellarAccountAddress",
+  "changeTeam",
   "createBridgeClient",
   "createBrowserBridgeClient",
   "createBusinessApplication",
@@ -91,6 +94,7 @@ assert.deepEqual(Object.keys(await import("@stealthbridge/sdk")).sort(), [
   "listAccountBeneficiaries",
   "listBusinessApplications",
   "loadTeamInvitations",
+  "mayChange",
   "parseStellarAddress",
   "passkeyDeploySalt",
   "passkeyKeyData",
@@ -113,18 +117,22 @@ assert.deepEqual(Object.keys(await import("@stealthbridge/sdk")).sort(), [
   "validBusinessApplicationName",
   "validBusinessOnboarding",
   "validClassicRecipientPresence",
+  "validCreatedLink",
   "validDependencyDiagnostics",
   "validFeatureReadiness",
+  "validJoinedByLink",
   "validOrganizationTeamSnapshot",
   "validProfilePreferences",
   "validRecipientPresence",
   "validRelayResponse",
   "validRelaySubmission",
+  "validTeamChange",
+  "validTeamChangeResult",
   "validTeamInvitationDirectory",
   "validTeamInviteAction",
   "validUpsertBeneficiaryInput",
   "walletAddressFromSalt",
-  "withdrawBusinessApplication",
+  "withdrawBusinessApplication"
 ]);
 
 assert.equal(canonicalStellarAccountAddress("GAAACAQDAQCQMBYIBEFAWDANBYHRAEISCMKBKFQXDAMRUGY4DUPB7JZX")?.startsWith("G"), true);

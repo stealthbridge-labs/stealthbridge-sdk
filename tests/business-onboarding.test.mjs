@@ -18,7 +18,7 @@ test("pending onboarding explicitly rejects false approval, financial authority 
   {...packet,organization_verified:true},
   {...packet,payment_execution_enabled:true},
   {...packet,organization_payment_authorized:true},
-  {...packet,applications:[{...item,status:"active"}]},
+  {...packet,applications:[{...item,status:"verified"}]},
   {...packet,applications:[{...item,role:"superadmin"}]},
   {...packet,applications:[item,item]},
   {...packet,applications:[{...item,kyc_approved:true}]}

@@ -3,7 +3,8 @@ import {canonicalStellarAccountAddress} from "./wallet.js";
 export type PendingBusinessApplication={
  id:string;
  display_name:string;
- status:"pending";
+ /** Testnet organisations activate themselves; elsewhere an operator reviews them. */
+ status:"pending"|"active";
  role:"owner";
 };
 export interface BusinessOnboardingEnvelope{
@@ -50,7 +51,7 @@ export function validBusinessOnboarding(
   if(!exact(item,["id","display_name","status","role"])||
    typeof item.id!=="string"||!UUID.test(item.id)||ids.has(item.id.toLowerCase())||
    !validBusinessApplicationName(item.display_name)||
-   item.status!=="pending"||item.role!=="owner")return false;
+   (item.status!=="pending"&&item.status!=="active")||item.role!=="owner")return false;
   ids.add(item.id.toLowerCase());
  }
  return true;

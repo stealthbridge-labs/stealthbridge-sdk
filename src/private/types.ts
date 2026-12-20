@@ -11,6 +11,8 @@
  * product; XLM exists for Testnet development (upstream's XLM pool and the
  * local quickstart deployment).
  */
+import type { InvokeContract } from "../passkey/xdr.js";
+
 export type PrivateAsset = "EURC" | "USDC" | "XLM";
 
 /** Decimal string with up to 7 places, e.g. "12.5". Never a float. */
@@ -139,6 +141,35 @@ export interface SpendOptions extends OperationOptions {
   hideSender?: boolean;
 }
 
+export interface ProofRequest {
+  /** Who the proof is for, e.g. "Example Audit Ltd". Bound into the proof. */
+  auditor: string;
+  /** Why, e.g. "Q3 2026 audit". Bound into the proof. */
+  purpose: string;
+  /** A code the auditor chose (0x + up to 62 hex digits), so an old proof can't be reused. Random when omitted. */
+  request?: string;
+}
+
+/** Give this to the auditor as a file. It contains no key. */
+export interface PaymentProof { v: 1; type: "stealthbridge-payment-proof"; asset: PrivateAsset; receipt: Record<string, unknown> }
+
+export interface PaymentProofReport {
+  /** Every check below passed. */
+  valid: boolean;
+  /** The proof is mathematically right for the pinned circuit. */
+  proofValid: boolean;
+  /** Auditor, purpose, request and pool are the ones the proof was made for. */
+  contextValid: boolean;
+  /** The pool still knows the state the proof refers to. Old proofs fail this: ask for a fresh one. */
+  poolStateKnown: boolean;
+  asset: PrivateAsset;
+  auditor: string;
+  purpose: string;
+  request: string;
+  payments: Array<{ id: string; amount: DecimalAmount; spent: boolean }>;
+  total: DecimalAmount;
+}
+
 /** Progress of `moveToCurrentPool`: each stage is tagged with the step it belongs to. */
 export type MoveProgressEvent = ProgressEvent & { step: "withdraw" | "deposit" };
 
@@ -231,7 +262,24 @@ export type PrivateErrorCode =
    * lock doesn't know it, or it isn't on the network), checked before the first
    * proof in a session. Nothing was proved, signed or sent.
    */
-  | "POOL_CODE_MISMATCH";
+  | "POOL_CODE_MISMATCH"
+  /** Treasury: the connected person or passkey isn't a current signer of the role. Nothing was signed. */
+  | "NOT_A_SIGNER"
+  /** Treasury: fewer approvals than the threshold. Nothing was sent. */
+  | "APPROVALS_MISSING"
+  /** Treasury: the approvals' expiry ledger has passed. Nothing was sent. */
+  | "PROPOSAL_EXPIRED"
+  /** Treasury or payout: the ledger shows this was already carried out. Nothing was sent. */
+  | "ALREADY_DONE"
+  /** Payout: the request isn't approved, or someone else approved it. Nothing was sent. */
+  | "PAYOUT_NOT_PAYABLE"
+  /**
+   * Payout: an earlier try may have reached the network, so paying again could
+   * pay twice. Check the private balance, then retry with `checkedNotSent`.
+   */
+  | "PAYOUT_UNCERTAIN"
+  /** StealthBridge's service refused or didn't answer (`BusinessApiError.status`). */
+  | "SERVICE";
 
 export interface PrivateClient {
   /**
@@ -268,6 +316,24 @@ export interface PrivateClient {
    */
   moveToCurrentPool(asset: PrivateAsset, opts?: MoveOptions): Promise<MoveReceipt>;
   receipts(): Promise<Receipt[]>;
+  /**
+   * Prove payments you received to one named auditor, with upstream's
+   * selective-disclosure proof: that you own those notes and their amounts.
+   * `receiptIds` are `private-receive` receipts. One proof per asset and up to
+   * 4 payments. Only a payment's recipient can prove it, not its sender.
+   *
+   * Whoever holds a proof can also see when those notes are spent later, and
+   * a proof can't be taken back.
+   */
+  provePayments(receiptIds: string[], o: ProofRequest): Promise<PaymentProof[]>;
+  /** Check a proof someone gave you. Works without a connected wallet. */
+  verifyPaymentProof(proof: PaymentProof | string): Promise<PaymentProofReport>;
+  /**
+   * Build a deposit into your private balance that another account pays, such
+   * as a business treasury. Returns the pool call to propose there; nothing is
+   * signed or sent. The deposit and its payer are public.
+   */
+  prepareDepositFrom(payer: string, asset: PrivateAsset, amount: DecimalAmount): Promise<InvokeContract>;
 
   /** Encrypted backup file (passphrase-protected). */
   backupKeys(passphrase: string): Promise<Blob>;
