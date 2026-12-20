@@ -18,7 +18,8 @@ test("SDK root npm ci never resolves fixture-only archive",async()=>{
  assert.equal(rootLock.packages[""].version,sdk.version);
  assert.equal(rootLock.packages[""].dependencies?.["@stealthbridge/sdk"],undefined);
  assert.equal(rootLock.packages[""].devDependencies?.["@stealthbridge/sdk"],undefined);
- assert.equal(rootLock.packages["node_modules/@stealthbridge/sdk"],undefined);
+ // The workspace packages use this repo itself, never an archive.
+ assert.deepEqual(rootLock.packages["node_modules/@stealthbridge/sdk"],{resolved:"",link:true});
  assert.equal(vercel.installCommand,"npm ci");
  assert.equal(vercel.buildCommand,"npm run build");
  assert.equal(consumer.dependencies["@stealthbridge/sdk"],"file:vendor/stealthbridge-sdk.tgz");
