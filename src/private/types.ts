@@ -294,6 +294,10 @@ export type PrivateErrorCode =
    * pay twice. Check the private balance, then retry with `checkedNotSent`.
    */
   | "PAYOUT_UNCERTAIN"
+  /** Anchor: it isn't turned on, didn't answer or refused. Nothing was paid. */
+  | "ANCHOR_UNAVAILABLE"
+  /** Anchor: it asked for something unsafe or different from what the user chose. Nothing was signed or paid. */
+  | "ANCHOR_UNTRUSTED"
   /** StealthBridge's service refused or didn't answer (`BusinessApiError.status`). */
   | "SERVICE";
 
@@ -314,6 +318,11 @@ export interface PrivateClient {
   capabilities(): WalletCapabilities | null;
   /** Closes the session. Keys and notes stay on this device, encrypted. */
   disconnect(): Promise<void>;
+  /**
+   * The connected wallet as a signer, for `@stealthbridge/sdk/anchor`. The wallet still asks the user every time.
+   * Null when nothing is connected, and for passkey accounts.
+   */
+  walletSigner(): StellarSigner | null;
 
   /** The address others pay privately. */
   getShieldedAddress(): Promise<ShieldedAddress>;

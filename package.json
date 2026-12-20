@@ -59,6 +59,11 @@
       "types": "./dist/treasury/index.d.ts",
       "import": "./dist/treasury/index.js",
       "default": "./dist/treasury/index.js"
+    },
+    "./anchor": {
+      "types": "./dist/anchor/index.d.ts",
+      "import": "./dist/anchor/index.js",
+      "default": "./dist/anchor/index.js"
     }
   },
   "sideEffects": false,

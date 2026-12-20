@@ -54,7 +54,8 @@ try {
     say("send 2 XLM privately", { tx: (await c.sendPrivately(recipient, "XLM", "2")).txHash });
     say("withdraw 1 XLM", { tx: (await c.withdraw(address, "XLM", "1")).txHash });
     const left = await shielded(c);
-    assert(left > 1.9 && left <= 2, `the sender should have about 2 XLM left, has ${left}`);
+    // The pool may keep a fee on each of the two spends: 0.1 XLM on Testnet, nothing on the local deployment.
+    assert([2, 1.8].includes(left), `the sender should have 2 XLM left, or 1.8 after the Testnet pool's fees; has ${left}`);
   });
   // The same folder opened again: the encrypted key file and database must still fit together.
   await as("recipient", async (c) => {

@@ -30,6 +30,7 @@
 - [Passkey accounts (Phase 1b)](#passkey-accounts-phase-1b)
 - [Business payouts](#business-payouts-stealthbridgesdkbusiness)
 - [Business treasury](#business-treasury-stealthbridgesdktreasury)
+- [Cash in and out](#cash-in-and-out-stealthbridgesdkanchor)
 - [Errors](#errors)
 - [Private payments (`@stealthbridge/sdk/private`)](#private-payments-stealthbridgesdkprivate)
 - [React and command line](#react-and-command-line)
@@ -279,6 +280,23 @@ await executeProposal(rpc, p, signer);              // anyone can pay the fee
 ```
 
 Approvals travel in that text, so no server collects them. Put it after `#` in a link: browsers don't send that part. It holds only what the ledger shows once it is carried out. A deposit's proof can go stale when the pool gets busy; propose again if Stellar refuses it.
+
+## Cash in and out (`@stealthbridge/sdk/anchor`)
+
+Local money through an anchor (SEP-10 and SEP-24). Testnet only, and only Stellar's test anchor is turned on. **None of this is private:** the anchor learns who the user is, and the payment between the user's account and the anchor is public.
+
+```ts
+import { ANCHORS, createAnchorClient } from "@stealthbridge/sdk/anchor";
+
+const anchor = createAnchorClient({ anchor: ANCHORS.testAnchor, signer: client.walletSigner()!, networkPassphrase, horizonUrl });
+await client.withdraw(myAccount, "XLM", "5");                         // public: private balance → my account
+const { url, transfer } = await anchor.start("withdrawal", { code: "XLM", issuer: null }, "5");
+window.open(url, "_blank", "noopener");                               // the anchor asks who the user is
+const t = await anchor.transfer(transfer.anchorTransactionId, "withdrawal");
+if (t.payment) await anchor.pay(transfer.anchorTransactionId, { code: "XLM", issuer: null }, t.payment.amount); // public, never paid twice
+```
+
+Store or report only `transfer` (anchor, id, kind, status). Passkey accounts can't use anchors yet. Other anchors and business payouts: [docs/anchors.md](https://github.com/stealthbridge-labs/stealthbridge-sdk/blob/main/docs/anchors.md).
 
 ## Errors
 

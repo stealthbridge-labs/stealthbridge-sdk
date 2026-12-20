@@ -23,6 +23,12 @@ const expectedPackageFiles = [
   "dist/account-profile.js",
   "dist/amount.d.ts",
   "dist/amount.js",
+  "dist/anchor/index.d.ts",
+  "dist/anchor/index.js",
+  "dist/anchor/toml.d.ts",
+  "dist/anchor/toml.js",
+  "dist/anchor/transactions.d.ts",
+  "dist/anchor/transactions.js",
   "dist/business-onboarding.d.ts",
   "dist/business-onboarding.js",
   "dist/business/disclosure.d.ts",
@@ -345,6 +351,11 @@ describe("published package contract", { concurrency: false }, () => {
         types: "./dist/treasury/index.d.ts",
         import: "./dist/treasury/index.js",
         default: "./dist/treasury/index.js"
+      },
+      "./anchor": {
+        types: "./dist/anchor/index.d.ts",
+        import: "./dist/anchor/index.js",
+        default: "./dist/anchor/index.js"
       }
     });
     assert.equal(packageJson.type, "module");
