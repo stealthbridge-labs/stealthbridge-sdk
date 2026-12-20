@@ -53,6 +53,7 @@ Keys, notes, witnesses and proofs never leave the device through this package.
 
 | Version | npm dist-tag | Status |
 | --- | --- | --- |
+| `0.5.0-beta.0` | `beta` | Anonymous relay tokens (`createRelayTokens`): the relays no longer see which signed-in user a payment came from. For testing the app; `0.5.0` follows. |
 | `0.4.0` | `latest` | First release after the confidential-payments reset: `@stealthbridge/sdk/private` (private payments, Testnet) and `@stealthbridge/sdk/passkey` (personal passkey account). Published by the tag-triggered release workflow with npm provenance. Fixes from the independent security review ship as `0.4.x`. |
 | `0.4.0-next.8` | `next` (retired) | Last prerelease on the retired `next` channel, after the confidential-payments reset, with `@stealthbridge/sdk/private` and `@stealthbridge/sdk/passkey` (adds the personal passkey account). Published by the tag-triggered release workflow with npm provenance. |
 | `0.3.0` | — | Published before the reset (MIT); deprecated. Contains the removed public-payment and corridor APIs; do not build new work on it. |
