@@ -6,6 +6,7 @@
 // with `signerAddress` as source and sender and hands it to signTransaction.
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
+import { fakeTokens } from "./helpers/relay-tokens.mjs";
 import { createPrivateClient, MemoryKeyStore, isPrivateError } from "../dist/private/index.js";
 import { PERSONAL_PASSKEY_TESTNET as P, createPasskeyAccount, openPasskeyAccount, restorePasskeyAccount, backupPasskeyKeys, decodeAuthEntry, decodeHostFunction, passkeyRuleIds } from "../dist/passkey/index.js";
 import { encodeTransaction, encodeAuthEntry, encodeScVal, readInvokeEnvelope, field, toB64, fromB64 } from "../dist/passkey/xdr.js";
@@ -102,7 +103,7 @@ async function setup({ accountRelayUrl = "/api/account/relay" } = {}) {
     network: "testnet", rpcUrl: "http://rpc.test", networkPassphrase: TESTNET,
     deployment: { network: "testnet", kdf_domain: "tests", pools: [{ poolContractId: EURC.pool, tokenContractId: EURC.token, enabled: true, asset: { kind: "classic", code: "EURC", issuer: ISSUER } }] },
     pools: { EURC: EURC.pool }, poolCode: false, circuitsBaseUrl: "/c/", circuitLock: {}, keyStore: store, loadUpstream: async () => m,
-    relayUrl: "/api/relay", ...(accountRelayUrl ? { accountRelayUrl } : {}),
+    relayTokens: fakeTokens(), relayUrl: "/api/relay", ...(accountRelayUrl ? { accountRelayUrl } : {}),
   });
   const caps = await client.connectPasskey(pk);
   return { client, caps, record, log, auth };
@@ -191,7 +192,7 @@ test("a no-PRF device restores the backup into the passkey account: same shielde
   const client = createPrivateClient({
     network: "testnet", rpcUrl: "http://rpc.test", networkPassphrase: TESTNET,
     deployment: { network: "testnet", kdf_domain: "tests", pools: [{ poolContractId: EURC.pool, tokenContractId: EURC.token, enabled: true, asset: { kind: "classic", code: "EURC", issuer: ISSUER } }] },
-    pools: { EURC: EURC.pool }, poolCode: false, circuitsBaseUrl: "/c/", circuitLock: {}, keyStore: storeB, loadUpstream: async () => m, relayUrl: "/api/relay",
+    pools: { EURC: EURC.pool }, poolCode: false, circuitsBaseUrl: "/c/", circuitLock: {}, keyStore: storeB, loadUpstream: async () => m, relayTokens: fakeTokens(), relayUrl: "/api/relay",
   });
   await client.connectPasskey(pk);
   assert.equal(log.accounts[0].userAddress, record.shieldedOwner, "keys derived from the restored seed");

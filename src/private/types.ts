@@ -189,6 +189,8 @@ export type PrivateErrorCode =
   | "RELAY_REFUSED"
   /** `hideSender`: the relay's rate limit or daily budget is reached, or every channel is busy. */
   | "RELAY_RATE_LIMITED"
+  /** A relay is needed and this device has no tokens for it: `refill()` them while signed in, then try again. Nothing was sent. */
+  | "RELAY_TOKENS_EMPTY"
   /**
    * The pool history this device synced (from the RPC or the history
    * service) doesn't match what the pool and key registry published on

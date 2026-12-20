@@ -18,7 +18,9 @@
 import { walletAddressFromSalt, validRelayResponse, type RelaySubmission } from "../oz-smart-accounts.js";
 import { decryptBackup, encryptBackup, type BackupPayload } from "../private/backup.js";
 import { deviceIdentity, newDeviceSeed, type DeviceIdentity } from "../private/device-key.js";
-import { PrivateError } from "../private/errors.js";
+import { PrivateError, isPrivateError } from "../private/errors.js";
+import { withRelayToken } from "../private/relay-tokens.js";
+import type { RelayTokens } from "../private/relay-tokens.js";
 import { IndexedDbKeyStore, openSecret, sealSecret, type KeyStore } from "../private/keystore.js";
 import type { StellarSigner } from "../private/types.js";
 import { encodeAccountAddress, encodeContractAddress, strkeyPayload } from "../wallet.js";
@@ -425,16 +427,20 @@ export async function buildPasskeyDeployment(record: PasskeyAccountRecord, o: { 
 export type AccountRelay = (submission: RelaySubmission) => Promise<{ hash: string; status: "submitted" | "pending" }>;
 
 /**
- * The StealthBridge account relay through the app's session-authenticated
- * BFF route (backend `/v1/account/smart-accounts/oz/relay`). It pays the fee
+ * The StealthBridge account relay (backend `/v1/account/smart-accounts/oz/relay`),
+ * called without the session: one relay token pays for one submission, so the
+ * relay can't tell which signed-in user it is for. It pays the fee
  * for exactly a profile deployment or a deposit from a profile account.
  */
-export function accountRelay(url: string, fetchImpl: typeof fetch = globalThis.fetch): AccountRelay {
+export function accountRelay(url: string, o: { tokens: RelayTokens; fetch?: typeof fetch }): AccountRelay {
   return async (submission) => {
     let res: Response;
     try {
-      res = await fetchImpl(url, { method: "POST", headers: { "content-type": "application/json" }, credentials: "same-origin", body: JSON.stringify(submission) });
+      res = await withRelayToken(o.tokens, (headers) => (o.fetch ?? globalThis.fetch)(url, {
+        method: "POST", headers: { "content-type": "application/json", ...headers }, credentials: "omit", body: JSON.stringify(submission),
+      }));
     } catch (cause) {
+      if (isPrivateError(cause)) throw cause;
       throw new PrivateError("RELAY_UNAVAILABLE", "The relay didn't answer. Nothing was sent.", { cause });
     }
     const body: unknown = await res.json().catch(() => null);

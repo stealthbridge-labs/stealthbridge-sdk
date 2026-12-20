@@ -3,6 +3,7 @@
 // synced device, deployment building and guardian signing, rotation, relay.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { fakeTokens } from "./helpers/relay-tokens.mjs";
 import {
   PERSONAL_PASSKEY_TESTNET as P, createPasskeyAccount, openPasskeyAccount, backupPasskeyKeys, deployPasskeyAccount, buildPasskeyDeployment,
   passkeyAccountAddress, signAccountAuthEntry, buildPasskeyRotation, accountRelay, decodeAuthEntry, decodeHostFunction, authPreimage,
@@ -173,12 +174,12 @@ test("rotation: recovery rule with a Delegated guardian, guardian authorises __c
 
 test("account relay: hash on success, typed refusals otherwise", async () => {
   const hash = "a".repeat(64);
-  const call = (status, body) => accountRelay("/api/account/relay", async () => new Response(JSON.stringify(body), { status }))({ func: "AAAA", auth: ["AAAA"] });
+  const call = (status, body) => accountRelay("/api/account/relay", { tokens: fakeTokens(), fetch: async () => new Response(JSON.stringify(body), { status }) })({ func: "AAAA", auth: ["AAAA"] });
   assert.deepEqual(await call(202, { success: true, hash, status: "submitted", kind: "pool" }), { hash, status: "submitted" });
   await assert.rejects(call(403, { success: false, error: "POOL_NOT_ALLOWED", errorCode: "POOL_NOT_ALLOWED" }), (e) => isPrivateError(e, "RELAY_REFUSED") && /POOL_NOT_ALLOWED/.test(e.message));
   await assert.rejects(call(429, { success: false, error: "RATE_LIMITED_SESSION", errorCode: "RATE_LIMITED_SESSION" }), (e) => isPrivateError(e, "RELAY_RATE_LIMITED"));
   await assert.rejects(call(503, {}), (e) => isPrivateError(e, "RELAY_UNAVAILABLE"));
-  await assert.rejects(accountRelay("/x", async () => { throw new TypeError("offline"); })({ func: "AAAA", auth: [] }), (e) => isPrivateError(e, "RELAY_UNAVAILABLE"));
+  await assert.rejects(accountRelay("/x", { tokens: fakeTokens(), fetch: async () => { throw new TypeError("offline"); } })({ func: "AAAA", auth: [] }), (e) => isPrivateError(e, "RELAY_UNAVAILABLE"));
 });
 
 test("mainnet profiles are refused", async () => {

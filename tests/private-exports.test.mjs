@@ -13,19 +13,24 @@ const pkg = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
 const PEERS = Object.keys(pkg.peerDependencies);
 const SPECIFIER = /(?:from\s*|import\s*\(\s*)"([^"]+)"/g;
 // Argon2id for the key backup file (PRIVACY-MODEL.md, "Key handling"). Pure JS, no WebAssembly.
-const REVIEWED = { "@noble/hashes/argon2.js": { pkg: "@noble/hashes", version: "2.5.0" } };
+// Blind RSA (RFC 9474) for relay tokens (PRIVACY-MODEL.md, "Relay tokens"): loaded on the first refill.
+// Its bundled sjcl tries Node's crypto inside a try block that browsers skip.
+const REVIEWED = {
+  "@cloudflare/blindrsa-ts": { pkg: "@cloudflare/blindrsa-ts", version: "0.4.6", entry: "lib/src/index.js", guarded: "return require('crypto');" },
+  "@noble/hashes/argon2.js": { pkg: "@noble/hashes", version: "2.5.0", entry: "argon2.js" },
+};
 const allowed = (spec) => PEERS.some((p) => spec === p || spec.startsWith(`${p}/`)) || spec in REVIEWED;
 
 test("runtime dependencies are exactly the reviewed ones, pinned, and their graph is browser-only", async () => {
   const want = Object.fromEntries(Object.values(REVIEWED).map((r) => [r.pkg, r.version]));
   assert.deepEqual(pkg.dependencies ?? {}, want, "a runtime dependency must be reviewed and pinned to an exact version");
-  for (const [spec, { pkg: name, version }] of Object.entries(REVIEWED)) {
+  for (const { pkg: name, version, entry, guarded } of Object.values(REVIEWED)) {
     const dir = path.join(root, "node_modules", name);
     assert.equal(JSON.parse(await readFile(path.join(dir, "package.json"), "utf8")).version, version);
-    const files = await graph(path.join(dir, spec.slice(name.length + 1)));
+    const files = await graph(path.join(dir, entry));
     for (const [file, source] of files) {
       for (const [, s] of source.matchAll(SPECIFIER)) assert.ok(s.startsWith("."), `${path.relative(root, file)} imports ${s}`);
-      assert.doesNotMatch(source, /\bnode:|\bprocess\.env\b|\brequire\(|WebAssembly/, `${path.relative(root, file)} uses Node-only APIs or WebAssembly`);
+      assert.doesNotMatch(guarded ? source.replace(guarded, "") : source, /\bnode:|\bprocess\.env\b|\brequire\(|WebAssembly/, `${path.relative(root, file)} uses Node-only APIs or WebAssembly`);
     }
   }
 });

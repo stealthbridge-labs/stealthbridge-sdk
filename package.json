@@ -1,6 +1,6 @@
 {
   "name": "@stealthbridge/sdk",
-  "version": "0.4.0",
+  "version": "0.5.0-beta.0",
   "description": "Private USDC and EURC payments on Stellar: zero-knowledge shielded-pool payments (Stellar Private Payments) from any Stellar wallet or a passkey smart account, plus typed StealthBridge API clients. Testnet.",
   "keywords": [
     "stellar",
@@ -69,6 +69,7 @@
     "version-packages": "changeset version && node scripts/sync-sdk-version.mjs"
   },
   "dependencies": {
+    "@cloudflare/blindrsa-ts": "0.4.6",
     "@noble/hashes": "2.5.0"
   },
   "devDependencies": {
