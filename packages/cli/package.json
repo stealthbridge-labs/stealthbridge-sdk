@@ -1,6 +1,6 @@
 {
   "name": "@stealthbridge/cli",
-  "version": "0.5.0-beta.2",
+  "version": "0.5.0-beta.3",
   "description": "Private stablecoin payments on Stellar Testnet from the command line",
   "type": "module",
   "license": "Apache-2.0",
@@ -35,7 +35,7 @@
     "stealthbridge": "dist/bin.js"
   },
   "dependencies": {
-    "@stealthbridge/sdk": "0.5.0-beta.2",
+    "@stealthbridge/sdk": "0.5.0-beta.3",
     "stellar-private-payments": "0.5.0"
   }
 }
