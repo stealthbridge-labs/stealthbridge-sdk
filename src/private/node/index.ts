@@ -23,6 +23,7 @@ export { FileKeyStore } from "./key-file.js";
 export { createAccount, openAccount, type AccountOptions } from "./account.js";
 
 type Passed = Omit<PrivateClientConfig, "network" | "networkPassphrase" | "keyStore" | "upstreamBaseUrl" | "loadUpstream" | "verifiedLoader" | "host" | "wallets" | "proverWorkerUrl" | "storageWorkerUrl" | "deployment" | "pools" | "rpcUrl">;
+/** Options of `createNodePrivateClient`; anything else is a `PrivateClientConfig` setting. */
 export interface NodeClientOptions extends Partial<Passed> {
   /** Folder for the encrypted key file and note database (created with mode 0700). One process at a time. */
   directory: string;
@@ -38,6 +39,7 @@ export interface NodeClientOptions extends Partial<Passed> {
   /** The folder of `stellar-private-payments` 0.5.0. Default: the installed package. */
   upstreamDirectory?: string;
 }
+/** An open private client and its key file. */
 export interface NodePrivateClient {
   client: ReturnType<typeof createPrivateClient>;
   keys: FileKeyStore;

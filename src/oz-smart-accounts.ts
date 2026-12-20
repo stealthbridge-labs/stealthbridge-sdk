@@ -14,6 +14,7 @@
  */
 import { encodeContractAddress, strkeyPayload } from "./wallet.js";
 
+/** The pinned OpenZeppelin account contracts on Testnet. */
 export const OZ_SMART_ACCOUNTS_TESTNET = Object.freeze({
   network: "testnet",
   networkPassphrase: "Test SDF Network ; September 2015",
@@ -91,6 +92,7 @@ export async function walletAddressFromSalt(
   return address;
 }
 
+/** The address a passkey's account will have, before it exists. */
 export async function predictPasskeyWallet(credentialId: Uint8Array, networkPassphrase?: string): Promise<string> {
   return walletAddressFromSalt(await passkeyDeploySalt(credentialId), networkPassphrase);
 }
@@ -98,6 +100,7 @@ export async function predictPasskeyWallet(credentialId: Uint8Array, networkPass
 /** The smart-account-kit `{func, auth}` relay body (base64 XDR). Shape only: the backend decodes and validates. */
 export interface RelaySubmission { func: string; auth: string[] }
 
+/** Whether this has the shape the account relay accepts. The relay still decodes and checks it. */
 export function validRelaySubmission(v: unknown): v is RelaySubmission {
   if (!v || typeof v !== "object" || Array.isArray(v)) return false;
   const o = v as Record<string, unknown>;
@@ -107,6 +110,7 @@ export function validRelaySubmission(v: unknown): v is RelaySubmission {
     b64(o.func) && Array.isArray(o.auth) && o.auth.length >= 1 && o.auth.length <= MAX_AUTH_ENTRIES && o.auth.every(b64);
 }
 
+/** The account relay's answer. `submitted` isn't confirmed: look the transaction up. */
 export type RelayResponse =
   | { success: true; hash: string; status: "submitted" | "pending"; kind: "deploy" | "transfer" | "wallet" | "pool" }
   | { success: false; error: string; errorCode: string };

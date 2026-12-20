@@ -15,10 +15,12 @@ import { PrivateError } from "../private/errors.js";
 import type { DecimalAmount, PaymentProof, PrivateAsset } from "../private/types.js";
 import type { Payout } from "./payouts.js";
 
+/** A payment as an auditor sees it. */
 export interface DisclosedPayout {
   id: string; recipient: string; asset: PrivateAsset; amount: DecimalAmount; reference: string;
   requestedBy: string; approvedBy: string; approvedAt: number; txHash: string; ledger: number;
 }
+/** The file an auditor receives. */
 export interface Disclosure {
   v: 1; type: "stealthbridge-disclosure"; id: string; organization: string; auditor: string; purpose: string; createdAt: string;
   records: DisclosedPayout[]; proofs: PaymentProof[];
@@ -29,6 +31,7 @@ export function disclosablePayouts(payouts: Payout[], range: { from?: number; to
   return payouts.filter((p) => p.status === "sent" && p.decidedAt !== null && p.decidedAt >= (range.from ?? 0) && p.decidedAt <= (range.to ?? Infinity));
 }
 
+/** Makes the file an organisation gives an auditor, with only the payments and proofs given. */
 export function createDisclosure(o: { organization: string; auditor: string; purpose: string; payouts?: Payout[]; proofs?: PaymentProof[] }): Disclosure {
   const records = (o.payouts ?? []).map((p): DisclosedPayout => {
     if (p.status !== "sent" || !p.txHash || !p.ledger || !p.decidedBy || !p.decidedAt) throw new PrivateError("INVALID_INPUT", "Only payouts that were sent can be shown to an auditor.");

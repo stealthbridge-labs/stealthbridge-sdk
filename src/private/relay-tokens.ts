@@ -18,11 +18,13 @@ import { PrivateError } from "./errors.js";
 import { IndexedDbKeyStore, openSecret, sealSecret } from "./keystore.js";
 import type { KeyStore } from "./keystore.js";
 
+/** The request header that carries a relay token. */
 export const RELAY_TOKEN_HEADER = "x-stealthbridge-relay-token";
 const MESSAGE = new TextEncoder().encode("stealthbridge-relay-token-v1\n");
 const SECRET = "relay-tokens";
 const MODULUS_BYTES = 256;
 
+/** This device's anonymous relay tokens. */
 export interface RelayTokens {
   /** Unexpired tokens on this device. */
   available(): Promise<number>;
@@ -36,6 +38,7 @@ export interface RelayTokens {
   take(): Promise<string>;
 }
 
+/** Settings of `createRelayTokens`. */
 export interface RelayTokensConfig {
   /**
    * The relay's public key, e.g. "https://…/v1/relay/tokens/key". Read without
@@ -48,6 +51,7 @@ export interface RelayTokensConfig {
   target?: number;
   /** Default: IndexedDB, as the private client. */
   keyStore?: KeyStore;
+  /** Default: the global fetch. */
   fetch?: typeof fetch;
 }
 
@@ -66,6 +70,7 @@ function tokenKey(v: unknown): TokenKey | null {
   return ok ? (k as TokenKey) : null;
 }
 
+/** Keeps anonymous relay tokens on this device. The server signs them without seeing them, so it can't tell whose payment a token pays for. */
 export function createRelayTokens(config: RelayTokensConfig): RelayTokens {
   const store = config.keyStore ?? new IndexedDbKeyStore();
   const target = Math.min(Math.max(1, Math.trunc(config.target ?? 20)), 40);

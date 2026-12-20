@@ -42,6 +42,7 @@ export class MoveIncompleteError extends PrivateError {
   }
 }
 
+/** Whether a caught value is an SDK error, and optionally one with this code. */
 export function isPrivateError(value: unknown, code?: PrivateErrorCode): value is PrivateError {
   return value instanceof PrivateError && (code === undefined || value.code === code);
 }

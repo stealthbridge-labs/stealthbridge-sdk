@@ -41,6 +41,7 @@ export const PASSKEY_TESTNET_RPC_URL = "https://soroban-testnet.stellar.org";
 /** Any G account works as the source of a read-only simulation; this one (all-zero key) is used before the guardian is known. */
 const READ_SOURCE = encodeAccountAddress(new Uint8Array(32))!;
 
+/** Where a passkey account's shielded keys come from. */
 export type PasskeyKeySource = "passkey-prf" | "passkey-device-seed";
 
 /** What a device keeps about a passkey account. Public data only; the seed is sealed separately. */
@@ -70,6 +71,7 @@ export interface PasskeyAccountRecord {
   createdAt: string;
 }
 
+/** One Stellar RPC call. */
 export type Rpc = <T>(method: string, params: unknown) => Promise<T>;
 
 /** A JSON-RPC client for Stellar RPC at `url`. */
@@ -164,6 +166,7 @@ async function ensureDatabaseKey(store: KeyStore): Promise<Uint8Array> {
   return key;
 }
 
+/** Settings of `createPasskeyAccount`. */
 export interface CreatePasskeyAccountOptions {
   /** The recovery key (G…), which can only replace the passkey: the user's own wallet, or one from `createRecoveryKey`. It is public, and must exist on the network before deployment (`activateRecoveryKey`). */
   guardian: string;
@@ -178,6 +181,7 @@ export interface CreatePasskeyAccountOptions {
   signal?: AbortSignal;
 }
 
+/** A new passkey account, not on the ledger yet. */
 export interface CreatedPasskeyAccount {
   record: PasskeyAccountRecord;
   /** `passkey-device-seed`: a backup file is required before deployment (see `backupPasskeyKeys`). */
@@ -275,6 +279,7 @@ export interface PasskeyAccount {
   signAuthEntry(entryXdr: string, o: PasskeySignOptions): Promise<string>;
 }
 
+/** Settings of `openPasskeyAccount`. */
 export interface OpenPasskeyAccountOptions {
   keyStore?: KeyStore;
   credentials?: CredentialsApi;
@@ -426,6 +431,7 @@ export function constructorArgs(record: Pick<PasskeyAccountRecord, "publicKey" |
   ];
 }
 
+/** The contract creation a new passkey account needs, built from its record. */
 export async function deploymentFunction(record: PasskeyAccountRecord, profile: PasskeyProfile = PERSONAL_PASSKEY_TESTNET,
   dailyLimits?: Partial<Record<string, bigint>>): Promise<HostFunction> {
   return {
@@ -437,6 +443,7 @@ export async function deploymentFunction(record: PasskeyAccountRecord, profile: 
   };
 }
 
+/** What the account relay submits to create the account. */
 export interface PasskeyDeployment {
   /** HostFunction, base64: the relay's `func`. */
   func: string;
@@ -526,7 +533,8 @@ export async function accountSequence(rpc: Rpc, account: string): Promise<bigint
   return rd.i64();
 }
 
-interface Simulation {
+/** What Stellar answered to a simulated call. Nothing was sent. */
+export interface Simulation {
   error?: string;
   latestLedger: number;
   minResourceFee?: string;
@@ -588,6 +596,7 @@ export async function verifyPasskeyAccount(rpc: Rpc, record: PasskeyAccountRecor
   return on.guardian === record.guardian && toHex(on.keyData) === toHex(keyData(record));
 }
 
+/** Waits until Stellar confirms a transaction. Throws when it failed or isn't seen in time. */
 export async function waitForTransaction(rpc: Rpc, hash: string, attempts = 60): Promise<{ ledger: number }> {
   for (let i = 0; i < attempts; i++) {
     const tx = await rpc<{ status: string; ledger?: number }>("getTransaction", { hash });
@@ -598,6 +607,7 @@ export async function waitForTransaction(rpc: Rpc, hash: string, attempts = 60):
   throw new PrivateError("NETWORK", `Transaction ${hash} was not confirmed in time.`);
 }
 
+/** Settings of `deployPasskeyAccount`. */
 export interface DeployPasskeyAccountOptions {
   /** The guardian's wallet: signs the deployment's authorisation (signAuthEntry). Pays nothing. */
   guardian: Pick<StellarSigner, "address" | "signAuthEntry">;
@@ -692,6 +702,7 @@ export async function restorePasskeyBackup(record: PasskeyAccountRecord, backup:
   return record;
 }
 
+/** Settings for restoring a passkey account on this device. */
 export interface RestorePasskeyAccountOptions {
   rpc: Rpc;
   keyStore?: KeyStore;
@@ -796,6 +807,7 @@ export async function restorePasskeyAccount(o: RestorePasskeyAccountOptions): Pr
 
 // ---------------------------------------------------------------- deposit
 
+/** A deposit waiting for the passkey's approval. */
 export interface PasskeyDepositPlan {
   /** HostFunction, base64 (pool `transact` with `sender` = the account). */
   func: string;
@@ -844,6 +856,7 @@ export async function preparePasskeyDeposit(rpc: Rpc, account: PasskeyAccount, c
 
 // --------------------------------------------------------------- rotation
 
+/** A passkey replacement waiting for the recovery account's approval. */
 export interface PasskeyRotation {
   func: HostFunction;
   /** The account's entry: recovery rule, `Delegated(guardian)` signer. Complete. */
@@ -949,6 +962,7 @@ export async function acceptRotatedPasskey(record: PasskeyAccountRecord, o: { ne
   return updated;
 }
 
+/** Settings for replacing a lost passkey. */
 export interface ReplacePasskeyOptions {
   /** The guardian (recovery) wallet: approves the rotation and pays its fee. */
   guardian: Pick<StellarSigner, "address" | "signAuthEntry" | "signTransaction">;

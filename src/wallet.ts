@@ -14,12 +14,14 @@ const CONTRACT_PATTERN = /^C[A-Z2-7]{55}$/;
 const MUXED_CLASSIC_PATTERN = /^M[A-Z2-7]{68}$/;
 const MUXED_CONTRACT_PATTERN = /^W[A-Z2-7]{68}$/;
 
+/** The kinds of Stellar address this SDK recognises. */
 export type StellarAddressKind =
   | "classic"
   | "muxed-classic"
   | "contract"
   | "muxed-contract";
 
+/** A valid Stellar address and its kind. */
 export interface ParsedStellarAddress {
   address: string;
   kind: StellarAddressKind;
@@ -105,6 +107,7 @@ function readUint64Be(bytes: Uint8Array): string {
   return id.toString();
 }
 
+/** The address if it is a valid `G…` account, otherwise null. Surrounding spaces are removed. */
 export function canonicalStellarAccountAddress(raw: string): string | null {
   if (typeof raw !== "string") return null;
   const address = raw.trim().toUpperCase();
@@ -112,6 +115,7 @@ export function canonicalStellarAccountAddress(raw: string): string | null {
   return decodeStrKey(address, VERSION_G, 32) ? address : null;
 }
 
+/** The address if it is a valid muxed `M…` account, otherwise null. */
 export function canonicalMuxedAccountAddress(raw: string): string | null {
   if (typeof raw !== "string") return null;
   const address = raw.trim().toUpperCase();
@@ -119,6 +123,7 @@ export function canonicalMuxedAccountAddress(raw: string): string | null {
   return decodeStrKey(address, VERSION_M, 40) ? address : null;
 }
 
+/** The address if it is a valid muxed contract address, otherwise null. */
 export function canonicalMuxedContractAddress(raw: string): string | null {
   if (typeof raw !== "string") return null;
   const address = raw.trim().toUpperCase();
@@ -126,6 +131,7 @@ export function canonicalMuxedContractAddress(raw: string): string | null {
   return decodeStrKey(address, VERSION_W, 40) ? address : null;
 }
 
+/** The address and its kind, or null when it isn't a valid Stellar address. */
 export function parseStellarAddress(raw: unknown): ParsedStellarAddress | null {
   if (typeof raw !== "string" || raw.length > 128) return null;
   const address = raw.trim().toUpperCase();

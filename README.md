@@ -32,6 +32,7 @@
 - [Business treasury](#business-treasury-stealthbridgesdktreasury)
 - [Errors](#errors)
 - [Private payments (`@stealthbridge/sdk/private`)](#private-payments-stealthbridgesdkprivate)
+- [React and command line](#react-and-command-line)
 - [Security and privacy rules](#security-and-privacy-rules)
 - [Development](#development)
 - [Contributing, security, license](#contributing-security-license)
@@ -434,6 +435,13 @@ The whole flow in Node on a local Stellar network, with the pinned contracts: `n
 
 Browser end-to-end test and proving benchmark: `tests/browser/run.mjs` (local quickstart, or `--network testnet --pool C…` with fresh friendbot keys; `--vectors-only` for the same-keys check).
 
+## React and command line
+
+- [`@stealthbridge/react`](https://github.com/stealthbridge-labs/stealthbridge-sdk/tree/main/packages/react): hooks for the wallet, private balance, private payments and receipts.
+- [`@stealthbridge/cli`](https://github.com/stealthbridge-labs/stealthbridge-sdk/tree/main/packages/cli): the `stealthbridge` command, for people, scripts and monitoring.
+
+Both have the same version number as the SDK.
+
 ## Security and privacy rules
 
 - Secrets, shielded keys, notes, witnesses and proofs are created and kept on the device. No SDK call sends them to a server.
@@ -457,6 +465,8 @@ PRIVACY_LOCK_FILE=../stealthbridge-contracts/integrations/privacy-dependency-loc
 | `npm run build` | `tsc` to `dist/` |
 | `npm test` | Build, then node tests |
 | `npm run test:package` | Packs the tarball and installs it into isolated Node, TypeScript and Next.js consumers (server and client components) with size budgets |
+| `npm run test:packages` | Builds, tests and checks `packages/react` and `packages/cli` |
+| `npm run docs` | API reference into `artifacts/docs`; fails on undocumented exports |
 | `npm run generate:api-types` / `check:api-types` | Regenerate / verify `src/generated/api-wire.ts` from `specs/backend-openapi.v0.3.yaml` (a byte-for-byte mirror of the backend's `api/openapi.yaml`) |
 | `node scripts/check-privacy-lock.mjs` | Compare pools, code hashes and per-network release with the contracts lock (CI reads it from GitHub) |
 

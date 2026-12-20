@@ -68,13 +68,17 @@ export class FileKeyStore implements KeyStore {
     return next;
   }
 
+  /** Reads an entry, or undefined. */
   async get<T>(key: string): Promise<T | undefined> { return (key === WRAPPING_KEY ? this.wrapping : this.map.get(`v:${key}`)) as T | undefined; }
+  /** Stores an entry. */
   async put<T>(key: string, value: T): Promise<void> { if (key === WRAPPING_KEY) return; this.map.set(`v:${key}`, value); await this.#save(); }
   async putIfAbsent<T>(key: string, value: T): Promise<T> {
     if (key !== WRAPPING_KEY && !this.map.has(`v:${key}`)) await this.put(key, value);
     return (await this.get<T>(key))!;
   }
+  /** Removes an entry. */
   async delete(key: string): Promise<void> { if (this.map.delete(`v:${key}`)) await this.#save(); }
+  /** Removes the private keys. The Stellar account's key stays. */
   async clear(): Promise<void> {
     for (const k of [...this.map.keys()]) if (k !== "raw" && !k.startsWith(`v:${ACCOUNT}`) && !k.startsWith(`v:secret:${ACCOUNT}`)) this.map.delete(k);
     await this.#save();

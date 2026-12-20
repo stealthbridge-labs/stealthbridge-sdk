@@ -76,14 +76,15 @@
     "test": "npm run build && node --test --test-concurrency=1 tests/*.test.mjs",
     "test:network": "npm run build && tests/network/run-local.sh",
     "test:package": "npm run build && node --test --test-concurrency=1 tests/package.test.mjs",
-    "verify": "npm run check:version && npm run check:api-types && npm run typecheck && npm run check:package && npm test",
+    "verify": "npm run check:version && npm run check:api-types && npm run typecheck && npm run check:package && npm test && npm run test:packages",
     "generate:api-types": "node scripts/generate-api-types.mjs",
     "check:api-types": "node scripts/generate-api-types.mjs --check",
     "check:package": "npm run build && publint --strict && attw --pack . --profile esm-only",
     "changeset": "changeset",
     "version-packages": "changeset version && node scripts/sync-sdk-version.mjs",
     "build:packages": "tsc -p packages/react && tsc -p packages/cli",
-    "test:packages": "npm run build:packages && node --test --test-concurrency=1 packages/*/tests/*.test.mjs && npm run check:package -w packages/react -w packages/cli"
+    "test:packages": "npm run build:packages && node --test --test-concurrency=1 packages/*/tests/*.test.mjs && npm run check:package -w packages/react -w packages/cli",
+    "docs": "node tools/docs/check-errors.mjs && npm ci --prefix tools/docs --ignore-scripts --no-audit --no-fund && npm exec --prefix tools/docs -- typedoc --options tools/docs/typedoc.config.mjs"
   },
   "dependencies": {
     "@cloudflare/blindrsa-ts": "0.4.6",

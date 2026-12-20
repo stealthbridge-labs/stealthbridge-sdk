@@ -1,12 +1,15 @@
 import { canonicalStellarAccountAddress, parseStellarAddress } from "./wallet.js";
 
+/** Where a saved recipient is used. */
 export type BeneficiaryFlow = "personal" | "business";
+/** The kind of address saved. */
 export type BeneficiaryRecipientKind =
   | "classic"
   | "muxed-classic"
   | "contract"
   | "muxed-contract";
 
+/** A recipient to save. */
 export interface UpsertBeneficiaryInput {
   id: string;
   recipient_address: string;
@@ -14,6 +17,7 @@ export interface UpsertBeneficiaryInput {
   flow: BeneficiaryFlow;
 }
 
+/** A saved recipient. */
 export interface AccountBeneficiary {
   id: string;
   recipient_address: string;
@@ -24,6 +28,7 @@ export interface AccountBeneficiary {
   updated_at_unix: number;
 }
 
+/** The account's saved recipients. */
 export interface BeneficiaryDirectory {
   schema_version: 1;
   network: "testnet";
@@ -40,6 +45,7 @@ const KINDS = new Set<string>(["classic", "muxed-classic", "contract", "muxed-co
 const exactKeys = (v: Record<string, unknown>, keys: string[]) =>
   Object.keys(v).length === keys.length && keys.every((k) => Object.hasOwn(v, k));
 
+/** Whether this can be a saved recipient's name. */
 export function validBeneficiaryLabel(label: unknown): label is string {
   if (typeof label !== "string") return false;
   const len = [...label].length;
@@ -51,6 +57,7 @@ export function validBeneficiaryLabel(label: unknown): label is string {
   );
 }
 
+/** Whether this recipient can be saved. */
 export function validUpsertBeneficiaryInput(input: unknown): input is UpsertBeneficiaryInput {
   if (!input || typeof input !== "object" || Array.isArray(input)) return false;
   const v = input as Record<string, unknown>;
@@ -65,6 +72,7 @@ export function validUpsertBeneficiaryInput(input: unknown): input is UpsertBene
   );
 }
 
+/** Whether this is a complete saved recipient. */
 export function validBeneficiaryRecord(item: unknown): item is AccountBeneficiary {
   if (!item || typeof item !== "object" || Array.isArray(item)) return false;
   const v = item as Record<string, unknown>;
@@ -101,6 +109,7 @@ export function validBeneficiaryRecord(item: unknown): item is AccountBeneficiar
   );
 }
 
+/** Whether the API's answer is a complete list of saved recipients for this account. */
 export function validBeneficiaryDirectory(
   data: unknown,
   accountAddress: string,
@@ -130,6 +139,7 @@ export function validBeneficiaryDirectory(
   );
 }
 
+/** The signed-in account's saved recipients. */
 export async function listAccountBeneficiaries(
   accountAddress: string,
   signal?: AbortSignal,
@@ -148,6 +158,7 @@ export async function listAccountBeneficiaries(
   return data;
 }
 
+/** Saves or renames a recipient. */
 export async function saveAccountBeneficiary(
   accountAddress: string,
   input: UpsertBeneficiaryInput,
@@ -170,6 +181,7 @@ export async function saveAccountBeneficiary(
   return data;
 }
 
+/** Removes a saved recipient. */
 export async function removeAccountBeneficiary(
   accountAddress: string,
   id: string,

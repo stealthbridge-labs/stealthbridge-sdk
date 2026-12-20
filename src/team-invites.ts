@@ -1,5 +1,6 @@
 import {canonicalStellarAccountAddress} from "./wallet.js";
 
+/** An invitation, sent or received. */
 export type TeamInviteRecord={
  id:string;organization_id:string;organization_name:string;
  peer_address:string;role:"viewer";status:"pending"|"accepted"|"revoked"|"expired";
@@ -11,6 +12,7 @@ export type TeamInviteLink={
  status:"pending"|"accepted"|"expired"|"revoked";accepted_by:string|null;
  created_at_unix:number;expires_at_unix:number
 };
+/** The account's invitations. */
 export type TeamInvitationDirectory={
  schema_version:1;network:"testnet";source:"neon-team-invitations";
  account_address:string;received:TeamInviteRecord[];sent:TeamInviteRecord[];
@@ -35,6 +37,7 @@ function validLink(value:unknown):value is TeamInviteLink{
 const UUID=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 const fields=(value:Record<string,unknown>,names:string[])=>
  Object.keys(value).length===names.length&&names.every(x=>Object.hasOwn(value,x));
+/** Whether the API's answer is a complete list of invitations for this account. */
 export function validTeamInvitationDirectory(value:unknown,address:string):value is TeamInvitationDirectory{
  const verified=canonicalStellarAccountAddress(address);
  if(!verified||!value||typeof value!=="object"||Array.isArray(value))return false;
@@ -104,6 +107,7 @@ export async function loadTeamInvitations(address:string,signal?:AbortSignal,org
   throw Error("Team invitations could not be verified.");
  return value;
 }
+/** Something to do with an invitation. */
 export type TeamInviteAction=
  |{action:"create";organization_id:string;invited_account:string;role:"viewer"}
  |{action:"accept";invitation_id:string}
@@ -111,9 +115,13 @@ export type TeamInviteAction=
  |{action:"create_link";organization_id:string}
  |{action:"accept_link";token:string}
  |{action:"revoke_link";invitation_id:string};
+/** The format of the secret part of an invite link. */
 export const LINK_TOKEN=/^sbinv_[0-9a-f]{64}$/;
+/** A new invite link. `token_once` is shown only this once: whoever has it can join as a viewer. */
 export type CreatedLink={invitation_id:string;organization_id:string;role:"viewer";token_once:string;expires_at_unix:number};
+/** The organisation joined through an invite link. */
 export type JoinedByLink={organization_id:string;organization_name:string;role:"viewer"};
+/** Whether the API's answer is a new invite link for this organisation. */
 export function validCreatedLink(v:unknown,organizationId:string):v is CreatedLink{
  if(!v||typeof v!=="object"||Array.isArray(v))return false;
  const r=v as Record<string,unknown>;
@@ -121,12 +129,14 @@ export function validCreatedLink(v:unknown,organizationId:string):v is CreatedLi
   r.role==="viewer"&&typeof r.token_once==="string"&&LINK_TOKEN.test(r.token_once)&&
   Number.isSafeInteger(r.expires_at_unix)&&Number(r.expires_at_unix)>0;
 }
+/** Whether the API's answer confirms joining by link. */
 export function validJoinedByLink(v:unknown):v is JoinedByLink{
  if(!v||typeof v!=="object"||Array.isArray(v))return false;
  const r=v as Record<string,unknown>;
  return typeof r.organization_id==="string"&&UUID.test(r.organization_id)&&typeof r.organization_name==="string"&&
   r.organization_name.length>0&&r.organization_name.length<=120&&r.role==="viewer";
 }
+/** Whether this invitation action is well formed. */
 export function validTeamInviteAction(value:unknown):value is TeamInviteAction{
  if(!value||typeof value!=="object"||Array.isArray(value))return false;
  const action=value as Record<string,unknown>;
@@ -142,6 +152,7 @@ export function validTeamInviteAction(value:unknown):value is TeamInviteAction{
   typeof action.token==="string"&&LINK_TOKEN.test(action.token);
  return false;
 }
+/** Invites, accepts, declines or revokes as the signed-in account. */
 export async function submitTeamInviteAction(action:TeamInviteAction,fetchImpl:typeof fetch=fetch):Promise<CreatedLink|JoinedByLink|null>{
  if(!validTeamInviteAction(action))throw new TypeError("Invalid viewer invitation request.");
  const response=await fetchImpl("/api/account/team-invites",{

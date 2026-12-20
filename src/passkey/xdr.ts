@@ -10,6 +10,7 @@
  */
 import { encodeAccountAddress, encodeContractAddress, strkeyPayload } from "../wallet.js";
 
+/** A contract value, for the kinds this SDK uses. */
 export type ScVal =
   | { type: "void" }
   | { type: "bool"; value: boolean }
@@ -25,8 +26,10 @@ export type ScVal =
   /** Any other ScVal, kept as its exact XDR. */
   | { type: "raw"; value: Uint8Array };
 
+/** A contract call. */
 export interface InvokeContract { contract: string; fn: string; args: ScVal[] }
 
+/** A contract creation with constructor arguments. */
 export interface CreateContractV2 {
   /** Deployer of the contract-id preimage (G… or C…). */
   deployer: string;
@@ -35,20 +38,25 @@ export interface CreateContractV2 {
   args: ScVal[];
 }
 
+/** What an authorisation entry allows. */
 export type AuthorizedFunction =
   | { kind: "contract"; call: InvokeContract }
   | { kind: "create-v2"; create: CreateContractV2 }
   /** Any other authorized function, as its exact XDR (discriminant included). */
   | { kind: "raw"; value: Uint8Array };
 
+/** A contract call and the calls it makes. */
 export interface Invocation { fn: AuthorizedFunction; subs: Invocation[] }
 
+/** Who approves an authorisation entry. */
 export type Credentials =
   | { type: "source" }
   | { type: "address"; address: string; nonce: bigint; expiration: number; signature: ScVal };
 
+/** A Soroban authorisation entry: who approves, and what. */
 export interface AuthEntry { credentials: Credentials; root: Invocation }
 
+/** What a Soroban transaction runs. */
 export type HostFunction =
   | { kind: "invoke"; call: InvokeContract }
   | { kind: "create-v2"; create: CreateContractV2 };
@@ -292,12 +300,14 @@ export function readScVal(r: XdrReader, depth = 0): ScVal {
   }
 }
 
+/** A contract value as XDR. */
 export function encodeScVal(v: ScVal): Uint8Array {
   const w = new XdrWriter();
   writeScVal(w, v);
   return w.bytes();
 }
 
+/** A contract value from XDR. Refuses trailing or unknown data. */
 export function decodeScVal(b: Uint8Array): ScVal {
   const r = new XdrReader(b);
   const v = readScVal(r);
@@ -442,6 +452,7 @@ export function writeAuthEntry(w: XdrWriter, e: AuthEntry): void {
   writeInvocation(w, e.root);
 }
 
+/** A Soroban authorisation entry as XDR. */
 export function encodeAuthEntry(e: AuthEntry): Uint8Array {
   const w = new XdrWriter();
   writeAuthEntry(w, e);
@@ -462,6 +473,7 @@ function readAuthEntry(r: XdrReader): AuthEntry {
   return { credentials, root: readInvocation(r) };
 }
 
+/** A Soroban authorisation entry from XDR. Refuses trailing or unknown data. */
 export function decodeAuthEntry(b: Uint8Array): AuthEntry {
   const r = new XdrReader(b);
   const e = readAuthEntry(r);
@@ -481,12 +493,14 @@ export function writeHostFunction(w: XdrWriter, f: HostFunction): void {
   if (f.kind === "invoke") { w.u32(0); writeInvokeContract(w, f.call); } else { w.u32(3); writeCreateV2(w, f.create); }
 }
 
+/** A host function as XDR. */
 export function encodeHostFunction(f: HostFunction): Uint8Array {
   const w = new XdrWriter();
   writeHostFunction(w, f);
   return w.bytes();
 }
 
+/** A host function from XDR. Refuses trailing or unknown data. */
 export function decodeHostFunction(b: Uint8Array): HostFunction {
   const r = new XdrReader(b);
   const t = r.u32();

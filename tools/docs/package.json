@@ -1,0 +1,9 @@
+{
+  "name": "stealthbridge-sdk-docs",
+  "private": true,
+  "description": "TypeDoc for the SDK. Kept apart because TypeDoc needs an older TypeScript than the SDK builds with.",
+  "dependencies": {
+    "typedoc": "0.28.20",
+    "typescript": "6.0.3"
+  }
+}

@@ -1,3 +1,4 @@
+/** This package's version. */
 export const SDK_VERSION = "0.5.0-beta.2";
 export {
   StealthBridgeClient,
@@ -8,7 +9,7 @@ export {
 } from "./client.js";
 export type { ClientConfig, BrowserBridgeOptions, FreshNetworkOptions, RequestOptions } from "./client.js";
 export type { Readiness, Network, NetworkStatus, TransactionObservation } from "./types.js";
-export type { ApiNetworkStatus, ApiReadiness, ApiTransactionObservation, ApiErrorEnvelope } from "./generated/api-wire.js";
+export type { ApiNetworkStatus, ApiReadiness, ApiTransactionObservation, ApiErrorEnvelope, ApiErrorDetail } from "./generated/api-wire.js";
 
 export { AssetAmount, AmountError, assertAsset } from "./amount.js";
 export type { AssetIdentity } from "./amount.js";

@@ -36,16 +36,23 @@ export const TREASURY_TESTNET = Object.freeze({
   /** Deployed for tests, with disposable signers. */
   testTreasury: "CBLYX7LNLRSZVJKFTSIUZBNCMVY44GBTUKAC7ZJMKZBLWBEL57FBCYLS",
 });
+/** The contract code and rules a treasury is checked against. `TREASURY_TESTNET` is the only one. */
 export type TreasuryProfile = { [K in keyof typeof TREASURY_TESTNET]: (typeof TREASURY_TESTNET)[K] extends "treasury-v1" ? "treasury-v1" : string };
 
 /** Default life of a proposal: about a day. A deposit's proof can go stale sooner. */
 export const PROPOSAL_LEDGERS = 17_280;
 
+/** A member: a passkey (its on-chain key data) or a Stellar account. */
 export type TreasurySigner = { kind: "passkey"; keyData: Uint8Array } | { kind: "wallet"; address: string };
+/** Approvers decide payments; admins decide changes to the team and limits. */
 export type TreasuryRole = "approver" | "admin";
+/** The members of one role and how many must approve. */
 export interface TreasuryTeam { signers: TreasurySigner[]; threshold: number }
+/** Most one payment, and all payments in a period, may move. In base units. */
 export interface TreasuryLimits { perPayment: bigint; perPeriod: bigint }
+/** A pool this treasury may pay into, with its on-chain rules and limits. */
 export interface TreasuryPool { pool: string; token: string; poolRule: number; tokenRule: number; limits: TreasuryLimits }
+/** A treasury as read from the ledger. */
 export interface TreasuryState {
   address: string;
   pools: TreasuryPool[];
@@ -55,12 +62,14 @@ export interface TreasuryState {
   admins: TreasuryTeam;
 }
 
+/** A change to the team, threshold or limits that admins can approve. */
 export type TreasuryChange =
   | { action: "add_member" | "remove_member"; role: TreasuryRole; signer: TreasurySigner }
   | { action: "set_threshold"; role: TreasuryRole; threshold: number }
   | { action: "set_limits"; token: string; limits: TreasuryLimits };
 
-interface Approval { signer: ScVal; value: Uint8Array; entry?: AuthEntry }
+/** One member's approval inside a request. */
+export interface Approval { signer: ScVal; value: Uint8Array; entry?: AuthEntry }
 /** Read one with `decodeProposal`, build one with `proposeDeposit` or `proposeChange`. */
 export interface TreasuryProposal {
   readonly treasury: string;
@@ -138,6 +147,7 @@ export async function readTreasury(rpc: Rpc, address: string, source: string, pr
 
 // ------------------------------------------------------------------- what a proposal does
 
+/** What a request would do, decoded from the request itself. */
 export type ProposalSummary =
   | { kind: "deposit"; pool: string; token: string; amount: bigint }
   | { kind: "change"; change: TreasuryChange };
@@ -226,9 +236,15 @@ async function digests(p: TreasuryProposal, ruleIds: number[], profile: Treasury
 const walletRoot = (p: TreasuryProposal, ruleIds: number[], payload: Uint8Array): Invocation =>
   ({ fn: { kind: "contract", call: { contract: p.treasury, fn: "__check_auth", args: [authDigestPreimage(p.treasury, ruleIds, payload)] } }, subs: [] });
 
+/** The person approving: a connected wallet or a member's passkey. */
 export type TreasuryApprover =
   /** A member's passkey: one WebAuthn assertion over the given challenge. */
-  | { kind: "passkey"; keyData: Uint8Array; assert(challenge: Uint8Array): Promise<Assertion> }
+  | {
+    kind: "passkey";
+    keyData: Uint8Array;
+    /** Asks the passkey to approve the challenge. */
+    assert(challenge: Uint8Array): Promise<Assertion>;
+  }
   /** A member's Stellar wallet. It must support signAuthEntry. */
   | { kind: "wallet"; signer: Pick<StellarSigner, "address" | "signAuthEntry"> };
 
@@ -344,6 +360,7 @@ export async function decodeProposal(text: string, state: TreasuryState, profile
 
 // ------------------------------------------------------------------- status and execution
 
+/** The answer of `proposalStatus`. */
 export interface ProposalStatus {
   /** `done` comes from the ledger: this exact approval was used there. */
   state: "collecting" | "ready" | "done" | "expired";
@@ -356,6 +373,7 @@ export interface ProposalStatus {
   latestLedger: number;
 }
 
+/** Where a request stands: who approved, what is missing, and whether the ledger shows it was carried out. */
 export async function proposalStatus(rpc: Rpc, p: TreasuryProposal, state: TreasuryState, profile: TreasuryProfile = TREASURY_TESTNET): Promise<ProposalStatus> {
   const w = new XdrWriter().u32(6);
   writeScAddress(w, p.treasury);

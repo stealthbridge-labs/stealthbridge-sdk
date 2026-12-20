@@ -12,6 +12,7 @@ const keys=["schema_version","network","source","address","observed_at_unix",
  "observed_ledger_sequence","contract_instance_found","smart_account_verified",
  "signer_authority_verified","recipient_asset_eligibility_verified",
  "privacy_verified","payment_execution_enabled"].sort().join(",");
+/** Whether this is a fresh, complete answer for exactly this contract address. */
 export function validRecipientPresence(
  payload:unknown,address:string,now=Math.floor(Date.now()/1000)
 ):payload is RecipientPresence{
@@ -28,6 +29,7 @@ export function validRecipientPresence(
   ["smart_account_verified","signer_authority_verified","recipient_asset_eligibility_verified",
    "privacy_verified","payment_execution_enabled"].every(key=>v[key]===false);
 }
+/** Whether the contract was on the ledger in the last 90 seconds. */
 export function currentRecipientContract(
  payload:unknown,address:string,now=Math.floor(Date.now()/1000)
 ):boolean{

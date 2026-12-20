@@ -85,6 +85,7 @@ export const UPSTREAM_PIN = Object.freeze({
   cliTag: "cli-v0.5.0",
 });
 
+/** The pinned proving client's version. */
 export const UPSTREAM_VERSION = UPSTREAM_PIN.version;
 
 export async function loadUpstream(): Promise<UpstreamModule> {

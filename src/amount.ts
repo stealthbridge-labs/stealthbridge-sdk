@@ -10,9 +10,11 @@ export interface AssetIdentity {
   /** Actual decimals reported for this asset or contract. */
   readonly decimals: number;
 }
+/** An amount or asset that can't be represented exactly on chain. */
 export class AmountError extends Error {
   constructor(message: string) { super(message); this.name = "AmountError"; }
 }
+/** Checks an asset's network, kind, identifier and decimals, and returns a frozen copy. Throws `AmountError`. */
 export function assertAsset(asset: AssetIdentity): AssetIdentity {
   if (asset.network !== "testnet" || !["stellar-classic","soroban-token"].includes(asset.kind))
     throw new AmountError("Unsupported asset network or kind");
@@ -45,6 +47,7 @@ export class AssetAmount {
     this.minorUnits=units(minorUnits,this.asset);
     Object.freeze(this);
   }
+  /** Reads a plain decimal such as "12.5". Throws `AmountError` rather than rounding. */
   static parse(asset:AssetIdentity, input:string):AssetAmount {
     const verified=assertAsset(asset);
     if(typeof input!=="string" || input.length>128 || !/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(input))
@@ -57,6 +60,7 @@ export class AssetAmount {
     const decimal=fraction.length?BigInt(fraction.padEnd(verified.decimals,"0")):0n;
     return new AssetAmount(verified,integer+decimal);
   }
+  /** The amount as a decimal string. */
   format():string {
     const base=10n**BigInt(this.asset.decimals);
     const whole=(this.minorUnits/base).toString();
@@ -64,18 +68,22 @@ export class AssetAmount {
       .replace(/0+$/,"");
     return rest?whole+"."+rest:whole;
   }
+  /** The sum. Both amounts must be of the same asset. */
   add(other:AssetAmount):AssetAmount {
     if(!sameAsset(this.asset,other.asset))throw new AmountError("Asset identity mismatch");
     return new AssetAmount(this.asset,this.minorUnits+other.minorUnits);
   }
+  /** The difference. Throws `AmountError` when it would be negative. */
   subtract(other:AssetAmount):AssetAmount {
     if(!sameAsset(this.asset,other.asset))throw new AmountError("Asset identity mismatch");
     return new AssetAmount(this.asset,units(this.minorUnits-other.minorUnits,this.asset));
   }
+  /** Negative, zero or positive, as for sorting. Both amounts must be of the same asset. */
   compare(other:AssetAmount): -1 | 0 | 1 {
     if(!sameAsset(this.asset,other.asset))throw new AmountError("Asset identity mismatch");
     return this.minorUnits<other.minorUnits?-1:this.minorUnits>other.minorUnits?1:0;
   }
+  /** The asset and the base units, as strings. */
   toJSON():{asset:AssetIdentity;minorUnits:string} {
     return {asset:this.asset,minorUnits:this.minorUnits.toString()};
   }

@@ -38,6 +38,7 @@ export interface DeploymentConfig {
   [key: string]: unknown;
 }
 
+/** Settings of `createPrivateClient`. */
 export interface PrivateClientConfig {
   /** Only "testnet" is accepted; a local quickstart counts as Testnet development. */
   network: StellarNetwork;
@@ -142,7 +143,10 @@ export interface PrivateClientConfig {
    * SDK: prefer `upstreamBaseUrl`. Test hook.
    */
   loadUpstream?: () => Promise<UpstreamModule>;
-  /** Set by `@stealthbridge/sdk/private/node`: where upstream's progress events arrive and how its database is removed outside a browser. */
+  /**
+   * Set by `@stealthbridge/sdk/private/node`: where upstream's progress events arrive and how its database is removed outside a browser.
+   * @internal
+   */
   host?: { events: EventTarget; clearStorage(): Promise<void> };
   /** Test hook for verified loading (`upstreamBaseUrl`): manifest, fetch, module import, object URLs, cache. */
   verifiedLoader?: Omit<VerifiedUpstreamOptions, "baseUrl" | "circuitsBaseUrls">;
@@ -167,6 +171,7 @@ export interface PreviousDeploymentConfig {
   circuitLock?: Record<string, unknown>;
   proverWorkerUrl?: string;
   storageWorkerUrl?: string;
+  /** Loads the retired deployment's own client, when it differs from the current one. */
   loadUpstream?: () => Promise<UpstreamModule>;
 }
 
@@ -249,6 +254,7 @@ function asThrown(result: UpstreamExecuteResult | string): UpstreamExecuteResult
   return result;
 }
 
+/** Makes the private payments client. Nothing is downloaded or asked until a wallet connects. Refuses mainnet. */
 export function createPrivateClient(config: PrivateClientConfig): PrivateClient & {
   /** How proofs run on this device (serial or threaded), once connected. */
   proverInfo(): { mode: "serial" | "threaded" | "custom"; threads: number | null } | null;

@@ -21,6 +21,7 @@ export const PROVER_ISOLATION_HEADERS: Readonly<Record<string, string>> = Object
   "Document-Isolation-Policy": "isolate-and-credentialless",
 });
 
+/** What this page offers the prover. */
 export interface ProverEnvironment {
   /** `globalThis.crossOriginIsolated`. */
   crossOriginIsolated: boolean;

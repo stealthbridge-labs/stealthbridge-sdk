@@ -5,9 +5,11 @@ import {canonicalMuxedAccountAddress,canonicalMuxedContractAddress,canonicalStel
 import {validDependencyDiagnostics,type DependencyDiagnostics} from "./dependency-diagnostics.js";
 import {validFeatureReadiness,type FeatureReadiness} from "./feature-readiness.js";
 
+/** Settings of `StealthBridgeClient`. */
 export interface ClientConfig {
  apiBaseUrl:string;
  network:Network;
+ /** Custom fetch implementation; defaults to global fetch. */
  fetchImpl?:typeof fetch;
  /** Timeout for read-only API calls; defaults to 10s. */
  timeoutMs?:number;
@@ -16,6 +18,7 @@ export interface ClientConfig {
  /** Initial retry backoff in milliseconds; defaults to 100ms. */
  retryBackoffMs?:number;
 }
+/** Settings of `createBrowserBridgeClient`. */
 export interface BrowserBridgeOptions {
  /**
   * Same-origin proxy base path.
@@ -39,6 +42,7 @@ export interface RequestOptions {
 }
 /** Optional freshness threshold for a verified Stellar Testnet RPC observation. */
 export interface FreshNetworkOptions extends RequestOptions { maxAgeSeconds?:number; }
+/** The API answered with an error or with something unexpected. */
 export class ApiError extends Error {
  constructor(public readonly status:number,public readonly path:string,
   public readonly code:string|null=null,public readonly traceId:string|null=null) {
@@ -75,6 +79,7 @@ function observation(value:unknown):value is TransactionObservation {
 }
 
 const MAX_JSON_BYTES=65536;
+/** Read-only client for StealthBridge's public API. It can't move money. */
 export class StealthBridgeClient {
  private readonly base:string;
  private readonly transport:typeof fetch;
@@ -214,10 +219,12 @@ export class StealthBridgeClient {
  readiness(options?:RequestOptions):Promise<Readiness>{
   return this.read("/ready",readiness,options);
  }
+ /** Whether the API answers. */
  health(options?:RequestOptions):Promise<{service:string;status:string}>{
   return this.read("/health",(v):v is {service:string;status:string}=>
    object(v)&&typeof v.service==="string"&&typeof v.status==="string",options);
  }
+ /** The network as the API last saw it. Throws `ApiError` when the answer is not a complete Testnet observation. */
  network(options?:RequestOptions):Promise<NetworkStatus>{
   return this.read("/v1/network",networkStatus,options);
  }
@@ -262,5 +269,7 @@ export function createBrowserBridgeClient(options: BrowserBridgeOptions = {}): S
  return new StealthBridgeClient(config);
 }
 
+/** Same as `createBrowserBridgeClient`. */
 export const createSameOriginBridgeClient = createBrowserBridgeClient;
+/** Same as `createBrowserBridgeClient`. */
 export const createBridgeClient = createBrowserBridgeClient;

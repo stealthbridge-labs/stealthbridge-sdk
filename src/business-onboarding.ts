@@ -1,5 +1,6 @@
 import {canonicalStellarAccountAddress} from "./wallet.js";
 
+/** An application for an organisation. */
 export type PendingBusinessApplication={
  id:string;
  display_name:string;
@@ -7,6 +8,7 @@ export type PendingBusinessApplication={
  status:"pending"|"active";
  role:"owner";
 };
+/** The API's answer with the account's applications. */
 export interface BusinessOnboardingEnvelope{
  schema_version:1;
  network:"testnet";
@@ -22,6 +24,7 @@ const UUID=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 function exact(obj:Record<string,unknown>,keys:string[]):boolean{
  return Object.keys(obj).length===keys.length&&keys.every(k=>Object.hasOwn(obj,k));
 }
+/** Whether this can be an organisation's name. */
 export function validBusinessApplicationName(input:unknown):input is string{
  return typeof input==="string"&&input.length>0&&input.length<=120&&
   input.trim()===input&&!/[<>\u0000-\u001f\u007f]/.test(input);
@@ -56,6 +59,7 @@ export function validBusinessOnboarding(
  }
  return true;
 }
+/** The signed-in account's organisation applications. */
 export async function listBusinessApplications(
  address:string,options:{fetchImpl?:typeof fetch,signal?:AbortSignal}={}
 ):Promise<BusinessOnboardingEnvelope>{
@@ -69,6 +73,7 @@ export async function listBusinessApplications(
  if(!validBusinessOnboarding(value,address))throw Error("Unverified application data.");
  return value;
 }
+/** Applies for an organisation as the signed-in account. */
 export async function createBusinessApplication(
  address:string,displayName:string,options:{fetchImpl?:typeof fetch}={}
 ):Promise<BusinessOnboardingEnvelope>{

@@ -9,6 +9,7 @@ export interface ClassicRecipientPresence{
 const fields=["schema_version","network","source","address","observed_at_unix",
  "classic_account_found","ownership_verified","asset_acceptance_verified",
  "payment_execution_enabled"].sort().join(",");
+/** Whether this is a fresh, complete answer for exactly this account. */
 export function validClassicRecipientPresence(
  input:unknown,address:string,now=Math.floor(Date.now()/1000)
 ):input is ClassicRecipientPresence{
@@ -24,6 +25,7 @@ export function validClassicRecipientPresence(
   v.ownership_verified===false&&v.asset_acceptance_verified===false&&
   v.payment_execution_enabled===false;
 }
+/** Whether the account existed in the last 90 seconds. */
 export function currentClassicRecipient(
  input:unknown,address:string,now=Math.floor(Date.now()/1000)
 ):boolean{

@@ -18,9 +18,13 @@ export interface SealedSecret {
 
 /** Minimal persistence the private client needs; IndexedDB in browsers. */
 export interface KeyStore {
+  /** Reads an entry, or undefined. */
   get<T>(key: string): Promise<T | undefined>;
+  /** Stores an entry. */
   put<T>(key: string, value: T): Promise<void>;
+  /** Removes an entry. */
   delete(key: string): Promise<void>;
+  /** Removes everything. */
   clear(): Promise<void>;
   /**
    * Optional: store `value` only if `key` is absent, atomically, and return
@@ -32,9 +36,13 @@ export interface KeyStore {
 
 export class MemoryKeyStore implements KeyStore {
   readonly #map = new Map<string, unknown>();
+  /** Reads an entry, or undefined. */
   async get<T>(key: string): Promise<T | undefined> { return this.#map.get(key) as T | undefined; }
+  /** Stores an entry. */
   async put<T>(key: string, value: T): Promise<void> { this.#map.set(key, value); }
+  /** Removes an entry. */
   async delete(key: string): Promise<void> { this.#map.delete(key); }
+  /** Removes everything. */
   async clear(): Promise<void> { this.#map.clear(); }
   async putIfAbsent<T>(key: string, value: T): Promise<T> {
     if (!this.#map.has(key)) this.#map.set(key, value);
@@ -67,9 +75,13 @@ export class IndexedDbKeyStore implements KeyStore {
     });
   }
 
+  /** Reads an entry, or undefined. */
   get<T>(key: string): Promise<T | undefined> { return this.#tx<T | undefined>("readonly", (s) => s.get(key)); }
+  /** Stores an entry. */
   async put<T>(key: string, value: T): Promise<void> { await this.#tx("readwrite", (s) => s.put(value, key)); }
+  /** Removes an entry. */
   async delete(key: string): Promise<void> { await this.#tx("readwrite", (s) => s.delete(key)); }
+  /** Removes everything. */
   async clear(): Promise<void> { await this.#tx("readwrite", (s) => s.clear()); }
   /** One readwrite transaction: IndexedDB runs it alone, so two tabs can't both write the key. */
   async putIfAbsent<T>(key: string, value: T): Promise<T> {

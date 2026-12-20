@@ -6,7 +6,8 @@
 import { PrivateError } from "./errors.js";
 import type { StellarSigner, WalletId, WalletOption } from "./types.js";
 
-interface WalletSpec {
+/** How a wallet is loaded and what it can do. */
+export interface WalletSpec {
   /** Kit module `productId` (differs from our id for Ledger, Trezor and Bitget). */
   kitId: string;
   name: string;
@@ -17,6 +18,7 @@ interface WalletSpec {
   signMessage: boolean;
 }
 
+/** The supported wallets by id. */
 export const WALLETS: Readonly<Record<string, WalletSpec>> = Object.freeze({
   varial: { kitId: "varial", name: "Varial (formerly Freighter)", kind: "extension", module: "varial", className: "VarialModule", signMessage: true },
   xbull: { kitId: "xbull", name: "xBull", kind: "extension", module: "xbull", className: "xBullModule", signMessage: true },
@@ -33,6 +35,7 @@ export const WALLETS: Readonly<Record<string, WalletSpec>> = Object.freeze({
   wallet_connect: { kitId: "wallet_connect", name: "WalletConnect", kind: "mobile", module: "wallet-connect", className: "WalletConnectModule", signMessage: true },
 });
 
+/** Settings for the wallet picker. */
 export interface WalletKitOptions {
   networkPassphrase: string;
   /** Required for WalletConnect (Reown project id); without it WalletConnect is not offered. */
