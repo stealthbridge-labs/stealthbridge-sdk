@@ -48,3 +48,8 @@ function Pay() {
 Each of the first four also has `status` (`idle`, `working`, `success`, `error`), `error` (a `PrivateError` with a stable `code`) and `progress`. `success` for a payment means Stellar confirmed it.
 
 Adding money to the private balance and withdrawing it are public on Stellar. Only payments inside the pool hide who paid whom and how much.
+
+`useSendPrivately()` shows only the current connection’s progress, error and receipt.
+Disconnecting or switching wallets resets the display, including when you reconnect
+the same account. This does not cancel a submitted payment. The original caller
+can still await `send()` and should check the original account before retrying.
