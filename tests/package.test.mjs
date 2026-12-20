@@ -49,6 +49,8 @@ const expectedPackageFiles = [
   "dist/passkey/index.js",
   "dist/passkey/profile.d.ts",
   "dist/passkey/profile.js",
+  "dist/passkey/recovery.d.ts",
+  "dist/passkey/recovery.js",
   "dist/passkey/webauthn.d.ts",
   "dist/passkey/webauthn.js",
   "dist/passkey/xdr.d.ts",

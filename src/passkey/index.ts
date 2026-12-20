@@ -20,6 +20,8 @@ export type {
   DeployPasskeyAccountOptions, PasskeyDeployment, PasskeyDepositPlan, PasskeyRotation, AccountRelay, Rpc,
   PasskeySignOptions, PasskeyBackupInput, RestorePasskeyAccountOptions, ReplacePasskeyOptions, OnChainRules,
 } from "./account.js";
+export { createRecoveryKey, openRecoveryKey, activateRecoveryKey } from "./recovery.js";
+export type { RecoverySigner } from "./recovery.js";
 export {
   passkeyRuleIds, authDigest, authDigestPreimage, passkeyAuthPayload, signPasskeyAuthEntry, signAccountAuthEntry, newNonce, keyDataMatches,
 } from "./auth.js";

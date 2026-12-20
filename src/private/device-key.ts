@@ -39,6 +39,12 @@ export function newDeviceSeed(): Uint8Array {
   return crypto.getRandomValues(new Uint8Array(32));
 }
 
+/** A seed as a non-extractable Ed25519 signing key. */
+export async function signingKey(seed: Uint8Array): Promise<CryptoKey> {
+  const der = pkcs8(seed);
+  try { return await crypto.subtle.importKey("pkcs8", der as BufferSource, { name: "Ed25519" }, false, ["sign"]); } finally { der.fill(0); }
+}
+
 /**
  * Import a seed as a non-extractable signing key. The public key is read once
  * from a short-lived extractable import, then that copy is dropped.
@@ -49,8 +55,8 @@ export async function deviceIdentity(seed: Uint8Array): Promise<DeviceIdentity> 
     await crypto.subtle.importKey("pkcs8", der as BufferSource, { name: "Ed25519" }, true, ["sign"]));
   const address = encodeAccountAddress(fromBase64Url(jwk.x ?? ""));
   if (!address) throw new Error("could not derive the device account address");
-  const signing = await crypto.subtle.importKey("pkcs8", der as BufferSource, { name: "Ed25519" }, false, ["sign"]);
   der.fill(0);
+  const signing = await signingKey(seed);
   return {
     address,
     async signMessage(message: string): Promise<string> {

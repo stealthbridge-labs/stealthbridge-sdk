@@ -101,13 +101,25 @@ The seed itself must stay exportable in sealed form, or the backup file (section
 - **A replacement passkey** (guardian rotation) never re-derives keys: they stay device-held and need the backup file.
 - **Without PRF** the seed is random (section 2) and a backup is required before the account is deployed.
 
+### Passkey accounts: what is public, and the recovery key
+
+A passkey account adds these to the public ledger: its address (`C…`), its passkey's public key, its guardian's address, its limits, when it was created, and every deposit it makes with the amount. It never reveals the shielded address, private payments, or which withdrawal belongs to it.
+
+**The guardian is public and permanent.** It is set when the account is created and can only replace the passkey. If it is the user's everyday wallet, anyone can link the account to everything that wallet has done. `createRecoveryKey` makes a separate key instead, used for nothing else. The trade-off: no link to the wallet, but the user must keep the key's file and passphrase, because without them a lost passkey can't be replaced.
+
+- **Where the recovery key is:** only in its encrypted file (the format below, purpose `recovery-key`). It is never stored on the device. While open, it is a non-extractable key that signs only Testnet contract authorisations and a passkey replacement from its own account.
+- **Its account must exist on Stellar.** On Testnet `activateRecoveryKey` asks Friendbot to create it. Friendbot sees the address and the device's IP address.
+- **Known risk:** whoever holds the guardian can put in their own passkey and then deposit up to the daily limit, with no delay. This goes to the independent review (#51).
+
+**Signing in without a wallet:** `signInIdentity()` gives a key used only to sign in to an app. It is derived one-way from the account's seed (HKDF-SHA256, salt `stealthbridge/sign-in/v1`, info `sep53-ed25519-seed`), so a server that knows it can't work out the shielded address, the account or the recovery key.
+
 ### 4. Backup file
 
 `backupKeys` (private client) and `backupPasskeyKeys` write **version 2**; both restore paths read versions 1 and 2.
 
 ```json
 { "kind": "stealthbridge-shielded-keys", "version": 2,
-  "network": "<network passphrase>", "purpose": "wallet-keys" | "passkey-account-keys",
+  "network": "<network passphrase>", "purpose": "wallet-keys" | "passkey-account-keys" | "recovery-key",
   "kdf": { "name": "argon2id", "version": 19, "memoryKiB": 65536, "iterations": 3, "parallelism": 4, "salt": "<16 random bytes, base64>" },
   "cipher": { "name": "AES-GCM", "iv": "<12 random bytes, base64>" },
   "ciphertext": "<base64>" }

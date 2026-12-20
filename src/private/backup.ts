@@ -23,8 +23,10 @@ export const BACKUP_KIND = "stealthbridge-shielded-keys" as const;
 export const BACKUP_VERSION = 2 as const;
 
 /** What a backup is for; authenticated, so a file can't be relabelled. */
-export type BackupPurpose = "wallet-keys" | "passkey-account-keys";
-const PURPOSES: readonly BackupPurpose[] = ["wallet-keys", "passkey-account-keys"];
+export type BackupPurpose = "wallet-keys" | "passkey-account-keys" | "recovery-key";
+const PURPOSES: readonly BackupPurpose[] = ["wallet-keys", "passkey-account-keys", "recovery-key"];
+/** Files that hold shielded keys; a recovery key is opened only where it is asked for by name. */
+const SHIELDED: readonly BackupPurpose[] = ["wallet-keys", "passkey-account-keys"];
 
 /** Argon2id cost written into new files (RFC 9106 section 4, second recommended option). */
 export const BACKUP_ARGON2ID = Object.freeze({ memoryKiB: 65_536, iterations: 3, parallelism: 4 });
@@ -38,7 +40,7 @@ export interface BackupPayload {
   owner: string;
   /** The wallet account that connected, which may differ from `owner`. */
   wallet: string;
-  keySource: ShieldedKeySource;
+  keySource: ShieldedKeySource | "recovery-key";
   /** Device Ed25519 seed, base64; for every source but `wallet-message`. */
   deviceSeed?: string;
   /** Key of the upstream encrypted note database, base64. */
@@ -73,7 +75,7 @@ export interface BackupContext {
 export interface BackupExpectation {
   /** Refuse a file made for another network (version 2; version 1 files don't name one). */
   networkPassphrase: string;
-  /** Refuse a version 2 file made for another purpose. Default: any. */
+  /** Refuse a version 2 file made for another purpose. Default: either kind of shielded keys. */
   purposes?: readonly BackupPurpose[];
 }
 
@@ -196,7 +198,7 @@ export async function decryptBackup(text: string, passphrase: string, expect: Ba
   if (file.version === 2) {
     const f = parseV2(file);
     if (f.network !== expect.networkPassphrase) throw new PrivateError("INVALID_INPUT", "This backup file is for another Stellar network. Nothing was changed.");
-    if (expect.purposes && !expect.purposes.includes(f.purpose)) throw new PrivateError("INVALID_INPUT", "This backup file holds another kind of keys. Nothing was changed.");
+    if (!(expect.purposes ?? SHIELDED).includes(f.purpose)) throw new PrivateError("INVALID_INPUT", "This backup file holds another kind of keys. Nothing was changed.");
     const { ciphertext: c, ...head } = f;
     key = await aesKey(await backupKeyBytesV2(passphrase, fromB64(f.kdf.salt), f.kdf));
     iv = fromB64(f.cipher.iv); ad = backupAssociatedDataV2(head); ciphertext = c;

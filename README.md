@@ -207,6 +207,12 @@ if (backupRequired) await download(await backupPasskeyKeys(record, passphrase));
 const tokens = createRelayTokens({ keyUrl: `${api}/v1/relay/tokens/key`, issueUrl: "/api/relay/tokens" });
 await tokens.refill(); // while signed in, ahead of time
 
+// Guardian: the user's wallet, or a separate key that isn't linked to it (PRIVACY-MODEL.md, "Passkey accounts"):
+//   const { signer, backup } = await createRecoveryKey(passphrase);  // have the user save `backup` first
+//   await activateRecoveryKey(signer.address, { rpc });              // Testnet: Friendbot creates its account
+//   createPasskeyAccount({ guardian: signer.address, … }); deployPasskeyAccount(record, { guardian: signer, … });
+// Later, to replace a lost passkey: replacePasskey(record, { guardian: await openRecoveryKey(file, passphrase), rpc }).
+
 // 2. Deploy: the guardian wallet authorises the exact deployment (signAuthEntry); the relay pays.
 await deployPasskeyAccount(record, { guardian: walletSigner, rpc: stellarRpc(rpcUrl), relay: accountRelay(`${api}/v1/account/smart-accounts/oz/relay`, { tokens }) });
 
