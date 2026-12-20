@@ -125,13 +125,14 @@ export interface Receipt {
   rows: Array<{ label: string; value: string; visibility: Visibility }>;
 }
 
-/** Progress for long operations. Proving reports honest stages, never a fake percentage. */
+/** What became of a submitted payment (`checkPayment`). */
 export type PaymentCheck =
   | { state: "confirmed"; receipt: Receipt }
   | { state: "waiting" }
   | { state: "failed" }
   | { state: "not-found" };
 
+/** Progress for long operations. Proving reports honest stages, never a fake percentage. */
 export type ProgressEvent =
   | { stage: "preparing" }
   | { stage: "loading-circuits"; loadedBytes: number; totalBytes: number | null }
