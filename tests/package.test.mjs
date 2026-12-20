@@ -155,7 +155,8 @@ const budgets = {
   // Measured 139,805 B after the anonymous relay tokens (#73); blind RSA itself is a dependency, not packed here.
   // Measured 167,413 B packed, 576,146 B unpacked after the business, treasury and payment proof modules (#72, #70, #71).
   // 0.5.0 Node runtime (`./private/node`, sdk#62): about 12 KB packed.
-  packedBytes: 190_000,
+  // Measured 195,381 B after the anchor client (`./anchor`, #44) and the bundled Testnet deployment (#66).
+  packedBytes: 205_000,
   // Reviewed observation-health .js and .d.ts add 2,841 bytes over v0.2.
   // Additional typed platform capability validators remain dependency-free.
   // Preserve a bounded size budget with reviewed headroom.
@@ -188,7 +189,8 @@ const budgets = {
   // Measured 464,668 B after the versioned Argon2id backup format and keystore hardening (C3, #49).
   // Measured 472,200 B unpacked at 0.4.0 (generated CHANGELOG + README release notes).
   // Relay tokens (#73) add about 11 KB of code, declarations and docs.
-  unpackedBytes: 650_000,
+  // Measured 669,805 B with the same two additions.
+  unpackedBytes: 700_000,
   // Reviewed 22,718-byte full bundle after restoring read-only governance and platform clients.
   // Allow bounded headroom, not a blanket removal of browser-size limits.
   // 25,755 measured after adding strictly validated, dependency-free governance snapshot.
