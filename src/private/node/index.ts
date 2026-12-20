@@ -15,7 +15,6 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { createPrivateClient, type PrivateClientConfig } from "../client.js";
 import { PrivateError } from "../errors.js";
 import { PUBLISHED_TESTNET_DEPLOYMENT } from "./deployment.js";
-import type { PrivateClient } from "../types.js";
 import { TESTNET_POOLS, withStealthBridgePools } from "../deployment.js";
 import { FileKeyStore } from "./key-file.js";
 import { NodeWorker, errorsOnly, moduleUrl, stopWorkers } from "./web-worker.js";
@@ -40,7 +39,7 @@ export interface NodeClientOptions extends Partial<Passed> {
   upstreamDirectory?: string;
 }
 export interface NodePrivateClient {
-  client: PrivateClient;
+  client: ReturnType<typeof createPrivateClient>;
   keys: FileKeyStore;
   /** Ends the workers and frees the folder. Call it, or the process keeps running. */
   close(): Promise<void>;

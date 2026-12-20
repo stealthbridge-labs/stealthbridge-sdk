@@ -362,7 +362,7 @@ await client.sendPrivately(recipient, "XLM", "2");
 await close();                                           // ends the workers; without it the process keeps running
 ```
 
-- **Keys:** one file, `keys.json` (mode 0600), encrypted as a whole with AES-256-GCM under a key from your passphrase (Argon2id, the backup file's cost). Nothing is written unencrypted. Upstream's note database sits next to it and is encrypted by upstream. Without the passphrase or a backup, the private balance is lost.
+- **Keys:** one file, `keys.json` (mode 0600), encrypted as a whole with AES-256-GCM under a key from your passphrase (Argon2id, the backup file's cost). Nothing is written unencrypted. Upstream's note database sits next to it and is encrypted by upstream. Back it up by copying it: it also holds the Stellar account's key, which `backupKeys` doesn't include. Without the file or its passphrase, the money is lost.
 - **Who can see what:** whoever runs the process can spend its money and read its payments. Use it for your own funds, never to hold keys for your users.
 - **One at a time:** one client per process and one process per folder.
 - **Memory:** proving needs about 1 GB and uses every core; limit it with `proverThreads`.

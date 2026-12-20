@@ -1,0 +1,41 @@
+{
+  "name": "@stealthbridge/cli",
+  "version": "0.5.0-beta.2",
+  "description": "Private stablecoin payments on Stellar Testnet from the command line",
+  "type": "module",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/stealthbridge-labs/stealthbridge-sdk.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://github.com/stealthbridge-labs/stealthbridge-sdk/tree/main/packages/cli#readme",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "check:package": "publint --strict && attw --pack . --profile esm-only"
+  },
+  "bin": {
+    "stealthbridge": "dist/bin.js"
+  },
+  "dependencies": {
+    "@stealthbridge/sdk": "0.5.0-beta.2",
+    "stellar-private-payments": "0.5.0"
+  }
+}
