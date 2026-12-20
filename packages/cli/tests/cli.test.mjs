@@ -97,3 +97,28 @@ test("history check and lock check fail loudly", async () => {
     assert.equal(JSON.parse(s.out[0]).problems.length, 1);
   } finally { rmSync(s.dir, { recursive: true }); }
 });
+
+test("history check never treats malformed or missing progress as ready", async () => {
+  const s = setup();
+  try {
+    for (const row of [{}, { archivedTip: 0 }, { archivedTip: "50" }, { archivedTip: 2 ** 32 },
+      { lagLedgers: -1 }, { lagLedgers: 0.2 }, { lagLedgers: null }, { ready: "true" }]) {
+      s.history = Object.keys(row).length ? { ready: true, archivedTip: 50, lagLedgers: 0, ...row } : { ready: true };
+      assert.equal(await s.run("history", "check", "--json"), EXIT.failed);
+      assert.equal(JSON.parse(s.out[0]).ok, false);
+    }
+    s.history = { ready: true, archivedTip: 50, lagLedgers: 0 };
+    assert.equal(await s.run("history", "check"), EXIT.ok);
+    assert.match(s.out[0], /0 behind/);
+    s.io.fetch = async () => new Response(JSON.stringify(s.history), { status: 503 });
+    assert.equal(await s.run("history", "check"), EXIT.failed);
+    s.io.fetch = async () => new Response("{");
+    assert.equal(await s.run("history", "check"), EXIT.failed);
+    let options;
+    s.io.fetch = async (_, init) => { options = init; throw new Error("private network details"); };
+    assert.equal(await s.run("history", "check", "--json"), EXIT.failed);
+    assert.ok(options.signal instanceof AbortSignal);
+    assert.equal(options.cache, "no-store");
+    assert.deepEqual(JSON.parse(s.out[0]), { ok: false, archivedTip: null, lagLedgers: null });
+  } finally { rmSync(s.dir, { recursive: true }); }
+});
