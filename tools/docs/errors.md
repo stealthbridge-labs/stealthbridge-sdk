@@ -37,6 +37,8 @@ Unless the table says otherwise, nothing was sent. A payment that failed after t
 | `NOT_A_SIGNER` | Treasury: this person or passkey isn't a current member. | You can't approve this request. |
 | `APPROVALS_MISSING` | Treasury: fewer approvals than the threshold. | More approvals are needed. |
 | `PROPOSAL_EXPIRED` | Treasury: the request's expiry ledger has passed. | This request expired. Make a new one. |
+| `PAYMENT_UNCONFIRMED` | It was submitted, but no result was seen (`PaymentUnconfirmedError`). It may still go through: use `checkPayment(txHash)`, don't pay again. | Your payment isn't confirmed yet. Don't pay again until you've checked. |
+| `WALLET_FAILED` | The wallet failed to sign the message that makes the private keys. No other keys were used. | Your wallet didn't answer. Try again. |
 | `ALREADY_DONE` | The ledger shows this was already carried out. | This is already done. |
 | `PAYOUT_NOT_PAYABLE` | The payout isn't approved, or someone else approved it. | This payout can't be paid from here. |
 | `PAYOUT_UNCERTAIN` | An earlier try may have reached the network. | This may already be paid. Check your private balance first. |
