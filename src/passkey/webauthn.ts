@@ -11,13 +11,16 @@ import { bytesEqual, concat, sha256 } from "./xdr.js";
 
 /** `navigator.credentials`, or a stand-in (tests, native wrappers). */
 export interface CredentialsApi {
+  /** As `navigator.credentials.create`. */
   create(options: CredentialCreationOptions): Promise<Credential | null>;
+  /** As `navigator.credentials.get`. */
   get(options: CredentialRequestOptions): Promise<Credential | null>;
 }
 
 /** Fixed PRF input: the same passkey always yields the same shielded-key seed. */
 export const PRF_SALT_LABEL = "stealthbridge/passkey-prf/v1/spp-shielded-keys";
 
+/** The browser's passkey interface, or `PASSKEY_UNAVAILABLE`. */
 export function credentialsApi(given?: CredentialsApi): CredentialsApi {
   const api = given ?? (globalThis.navigator?.credentials as CredentialsApi | undefined);
   if (!api || typeof api.create !== "function" || typeof api.get !== "function" || typeof globalThis.crypto?.subtle === "undefined") {
@@ -26,12 +29,14 @@ export function credentialsApi(given?: CredentialsApi): CredentialsApi {
   return api;
 }
 
+/** Bytes as base64url without padding. */
 export function b64url(bytes: Uint8Array): string {
   let s = "";
   for (const b of bytes) s += String.fromCharCode(b);
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
+/** Bytes from base64url. */
 export function fromB64url(s: string): Uint8Array {
   const b64 = s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4);
   return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
@@ -40,6 +45,7 @@ export function fromB64url(s: string): Uint8Array {
 const u8 = (b: ArrayBuffer | ArrayBufferView): Uint8Array =>
   b instanceof ArrayBuffer ? new Uint8Array(b) : new Uint8Array(b.buffer, b.byteOffset, b.byteLength).slice();
 
+/** The fixed PRF input as bytes. */
 export async function prfSalt(): Promise<Uint8Array> {
   return sha256(new TextEncoder().encode(PRF_SALT_LABEL));
 }
@@ -164,6 +170,7 @@ export function rawToDer(raw: Uint8Array): Uint8Array {
 
 // ---------------------------------------------------------- operations
 
+/** A new passkey's public parts, and its PRF output when the device gives one. */
 export interface CreatedPasskey {
   credentialId: Uint8Array;
   /** Uncompressed P-256 point (65 bytes). */
@@ -173,6 +180,7 @@ export interface CreatedPasskey {
   prf: Uint8Array | null;
 }
 
+/** Settings of `createPasskey`. */
 export interface CreateOptions {
   rpId: string;
   rpName?: string;
@@ -191,6 +199,7 @@ function prfFirst(cred: PublicKeyCredential): Uint8Array | null {
   return out.length === 32 ? out : null;
 }
 
+/** Creates a passkey with user verification. Throws `PASSKEY_UNAVAILABLE` or `PASSKEY_REJECTED`. */
 export async function createPasskey(o: CreateOptions): Promise<CreatedPasskey> {
   const api = credentialsApi(o.credentials);
   const salt = await prfSalt();
@@ -222,6 +231,7 @@ export async function createPasskey(o: CreateOptions): Promise<CreatedPasskey> {
   return { credentialId: u8(cred.rawId), publicKey, userHandle: o.userHandle, prf: prfFirst(cred) };
 }
 
+/** A passkey's checked approval. */
 export interface Assertion {
   credentialId: Uint8Array;
   authenticatorData: Uint8Array;
@@ -232,6 +242,7 @@ export interface Assertion {
   prf: Uint8Array | null;
 }
 
+/** Settings of `assertPasskey`. */
 export interface AssertOptions {
   rpId: string;
   challenge: Uint8Array;
@@ -242,6 +253,7 @@ export interface AssertOptions {
   signal?: AbortSignal;
 }
 
+/** Asks the passkey to approve one challenge, and checks its answer. */
 export async function assertPasskey(o: AssertOptions): Promise<Assertion> {
   const api = credentialsApi(o.credentials);
   let cred: PublicKeyCredential;

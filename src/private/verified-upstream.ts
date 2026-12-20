@@ -38,6 +38,7 @@ import { PrivateError } from "./errors.js";
 import { UPSTREAM_ARTIFACTS, UPSTREAM_CIRCUITS_JSON, type ArtifactEntry } from "./upstream-artifacts.js";
 import type { UpstreamModule } from "./upstream.js";
 
+/** The size and sha256 of every pinned file, by its path in the package. */
 export type ArtifactManifest = Readonly<Record<string, ArtifactEntry>>;
 
 /** Cache Storage name for verified upstream code, keyed by sha256 (content-addressed). */
@@ -125,6 +126,7 @@ export function guardCircuitFetches(circuitsBases: string[], circuits: Record<st
   };
 }
 
+/** Settings of `loadVerifiedUpstream`. */
 export interface VerifiedUpstreamOptions {
   /** Absolute or page-relative URL where the package's `js/` and `dist/` folders are served (e.g. "/spp/"). */
   baseUrl: string;
@@ -148,6 +150,7 @@ export interface VerifiedUpstreamOptions {
   cacheName?: string | null;
 }
 
+/** The proving client after every file was checked. */
 export interface VerifiedUpstream {
   /** The upstream module; `default()` initialises it with the verified WebAssembly. */
   module: UpstreamModule;

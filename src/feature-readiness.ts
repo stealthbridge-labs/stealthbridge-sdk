@@ -7,7 +7,9 @@
  * It is an observation, never an authorization.
  */
 export type SchemaFeatureState="active"|"schema-missing"|"database-unavailable";
+/** A feature's state, including switched off by the operator. */
 export type FlaggedFeatureState=SchemaFeatureState|"disabled";
+/** Which optional services StealthBridge's API has ready. */
 export interface FeatureReadiness {
  schema_version:2;network:"testnet";observed_at_unix:number;
  features:{

@@ -9,6 +9,7 @@
  */
 import type { PrivateAsset } from "../private/types.js";
 
+/** A pool a passkey account may deposit into. */
 export interface PasskeyPool {
   readonly asset: PrivateAsset;
   readonly pool: string;
@@ -22,6 +23,7 @@ export interface PasskeyPool {
   readonly dailyLimit: string;
 }
 
+/** The contract code, rules and limits passkey accounts are created with and checked against. */
 export interface PasskeyProfile {
   readonly profile: "personal-passkey-v1";
   readonly network: "testnet";

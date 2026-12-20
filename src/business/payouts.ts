@@ -11,8 +11,11 @@ import { isPrivateError, PrivateError } from "../private/errors.js";
 import type { DecimalAmount, PrivateAsset, PrivateClient, Receipt, SpendOptions } from "../private/types.js";
 import { canonicalStellarAccountAddress } from "../wallet.js";
 
+/** Where a payout stands. `sent` means the ledger shows its transaction. */
 export type PayoutStatus = "pending" | "approved" | "rejected" | "cancelled" | "submitted" | "sent" | "failed" | "expired";
+/** A member's role in the organisation. */
 export type PayoutRole = "owner" | "admin" | "operator" | "approver" | "viewer";
+/** A payout request as the service has it. The service sees who and how much; the ledger doesn't. */
 export interface Payout {
   id: string; batchId: string | null; recipient: string; asset: PrivateAsset; amount: DecimalAmount; reference: string;
   /** `sent` means the ledger shows the transaction succeeding on the asset's pool. It can't show recipient or amount. */
@@ -20,6 +23,7 @@ export interface Payout {
   requestedBy: string; createdAt: number; expiresAt: number; decidedBy: string | null; decidedAt: number | null;
   txHash: string | null; ledger: number | null; failure: string | null;
 }
+/** A payout to ask for. */
 export interface NewPayout { id?: string; recipient: string; asset: PrivateAsset; amount: DecimalAmount; reference?: string }
 
 /** StealthBridge's service refused, didn't answer, or answered something unexpected. */
@@ -34,6 +38,7 @@ const HASH = /^[0-9a-f]{64}$/;
 const STATUSES = new Set(["pending", "approved", "rejected", "cancelled", "submitted", "sent", "failed", "expired"]);
 const ROLES = new Set(["owner", "admin", "operator", "approver", "viewer"]);
 const ASSETS = new Set(["EURC", "USDC", "XLM"]);
+/** Most payouts the service accepts in one request. */
 export const MAX_PAYOUT_BATCH = 50;
 const FIELDS = ["id", "batch_id", "recipient", "asset", "amount", "reference", "status", "requested_by", "created_at_unix", "expires_at_unix",
   "decided_by", "decided_at_unix", "tx_hash", "ledger", "failure"];
@@ -82,12 +87,17 @@ export function checkNewPayout(p: NewPayout): { id: string; recipient: string; a
   return { id, recipient, asset: p.asset, amount: String(units), reference };
 }
 
+/** Payout requests of an organisation. Deciding one pays nothing: paying happens in the approver's own client. */
 export interface PayoutsClient {
+  /** The latest payouts, and your role in the organisation. */
   list(organizationId: string, signal?: AbortSignal): Promise<{ role: PayoutRole | null; payouts: Payout[] }>;
   /** Ask for payouts. More than 50 are sent in groups under one batch id; give rows an `id` to retry safely. */
   create(organizationId: string, items: NewPayout[]): Promise<Payout[]>;
+  /** Approve requests someone else made. You then pay them from your own private balance. */
   approve(organizationId: string, ids: string[]): Promise<Payout[]>;
+  /** Reject requests someone else made. */
   reject(organizationId: string, ids: string[]): Promise<Payout[]>;
+  /** Cancel requests that nobody has paid yet. */
   cancel(organizationId: string, ids: string[]): Promise<Payout[]>;
   /** Name the transaction that paid an approved payout. The service then looks for it on the ledger. */
   recordTransaction(organizationId: string, id: string, txHash: string): Promise<Payout>;
@@ -156,7 +166,13 @@ export function createPayoutsClient(o: { url?: string; fetch?: typeof fetch } = 
 // ------------------------------------------------------------------- pay
 
 /** Where this device remembers a payout it started paying: the id and public hash, no recipient or amount. */
-export interface PayoutJournal { get(key: string): string | null; set(key: string, value: string): void; remove(key: string): void }
+export interface PayoutJournal {
+  /** The earlier try for this payout, if any. */
+  get(key: string): string | null;
+  /** Remembers a try before it starts. */
+  set(key: string, value: string): void;
+  /** Forgets a try that certainly sent nothing. */
+  remove(key: string): void }
 
 /** `localStorage`. It must work: without it a crash could lead to paying twice, so `payPayout` refuses. */
 export function browserPayoutJournal(storage: Storage = globalThis.localStorage): PayoutJournal {

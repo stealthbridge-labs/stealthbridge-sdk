@@ -27,7 +27,9 @@ export {
 } from "./auth.js";
 export type { PasskeySigningKey, EntrySignOptions } from "./auth.js";
 export { createPasskey, assertPasskey, credentialsApi, prfSalt, PRF_SALT_LABEL, derToLowS, rawToDer, p256FromSpki, p256FromAttestation, b64url, fromB64url } from "./webauthn.js";
-export type { CredentialsApi, CreatedPasskey, Assertion } from "./webauthn.js";
+export type { CredentialsApi, CreatedPasskey, Assertion, CreateOptions, AssertOptions } from "./webauthn.js";
 export { encodeAuthEntry, decodeAuthEntry, encodeHostFunction, decodeHostFunction, encodeScVal, decodeScVal, authPreimage, readInvokeEnvelope } from "./xdr.js";
-export type { ScVal, AuthEntry, Invocation, HostFunction, InvokeContract, CreateContractV2 } from "./xdr.js";
+export type { ScVal, AuthEntry, Invocation, HostFunction, InvokeContract, CreateContractV2, Credentials, AuthorizedFunction } from "./xdr.js";
 export { PrivateError, isPrivateError } from "../private/errors.js";
+export type { DeviceIdentity } from "../private/device-key.js";
+export type { Simulation } from "./account.js";

@@ -70,6 +70,8 @@ Anyone who obtains this signature has full spending power over the notes, which 
 
 A wallet that can't sign messages (Albedo, Rabet, Ledger, Trezor, or one whose signature doesn't verify) gets a **device key**: a random 32-byte Ed25519 seed (`crypto.getRandomValues`). Its G… address owns the notes and it signs only the key-derivation message of section 1 (the SDK refuses to sign transactions with it). The connected wallet still signs and pays deposits and receives withdrawals. A passkey account uses the same mechanism with a PRF-derived seed (section 3).
 
+**In Node.js** (`@stealthbridge/sdk/private/node`) the same entries live in one file, mode 0600, encrypted as a whole with AES-256-GCM under an Argon2id key from the owner's passphrase (the backup file's cost). Its protection is the passphrase: someone who copies the file can only guess it. While the process runs, anyone who controls it or its user account has the keys.
+
 **Storage** (IndexedDB database `stealthbridge-private`, store `kv`; `src/private/keystore.ts`):
 
 | Item | Stored as | Extractable by script? |

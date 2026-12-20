@@ -16,7 +16,9 @@
  */
 
 export type PrivacyRailId = "personal-shielded-pool" | "business-confidential-token";
+/** Who can see one part of a payment. */
 export type Visibility = "public" | "hidden" | "auditor-only" | "operator-visible";
+/** The networks a rail is released for, each on its own. */
 export type RailNetwork = "testnet" | "mainnet";
 /** Per-network release state, mirrored from the canonical lock's `release` field. */
 export interface RailRelease {
@@ -31,6 +33,7 @@ export interface DisclosureModel {
   readonly notes: readonly string[];
 }
 
+/** One of upstream's pinned pools. */
 export interface PersonalPool {
   readonly id: string;
   readonly asset: string;
@@ -66,6 +69,7 @@ const STEALTHBRIDGE_POOLS: readonly StealthBridgePool[] = Object.freeze([
     attachedTo: Object.freeze({ verifier: "CAVJXXERGEV7NB2YHCY4JOGMS4XRLTCHMTS4AZ2FRKYGYRDFMPDDK3QN", aspMembership: "CC26UWXBC4R4BY6ZYVR4AEMO7B3GFFNACTP4INEFBYY6VBLHC6C5Z2IB", aspNonMembership: "CBXH44FMBAFG2BDW45PPGNSHDROBB3TBXHIP76VJRM6EOS5RMGPCBERJ", kdfDomain: "Nethermind" }) },
 ].map((p) => Object.freeze(p as StealthBridgePool)));
 
+/** The pinned private pools: contracts, code hashes, what each step reveals, and where it may run. */
 export const PERSONAL_SHIELDED_POOL = Object.freeze({
   rail: "personal-shielded-pool" as const,
   network: "testnet" as const,
@@ -100,6 +104,7 @@ export const PERSONAL_SHIELDED_POOL = Object.freeze({
   ]),
 });
 
+/** The confidential token rail. Not built; listed so callers can refuse it. */
 export const BUSINESS_CONFIDENTIAL_TOKEN = Object.freeze({
   rail: "business-confidential-token" as const,
   network: "testnet" as const,
@@ -128,6 +133,7 @@ export type PersonalOperationState =
   | "keys-required" | "syncing" | "proving" | "awaiting-signature" | "simulating"
   | "submitted" | "confirmed" | "failed";
 
+/** This rail can't run on that network. */
 export class PrivacyRailUnavailableError extends Error {
   readonly rail: PrivacyRailId;
   readonly network: RailNetwork;
@@ -158,10 +164,12 @@ export function assertRailEnabled(rail: PrivacyRailId, network: RailNetwork): vo
   if (!railEnabled(rail, network)) throw new PrivacyRailUnavailableError(rail, network, spec(rail).blockers);
 }
 
+/** The pinned pool with this contract id, or null. */
 export function personalPool(id: string): PersonalPool | null {
   return PERSONAL_POOLS.find((p) => p.id === id) ?? null;
 }
 
+/** What one operation of a rail reveals, or null for an unknown operation. */
 export function disclosureFor(rail: PrivacyRailId, operation: string): DisclosureModel | null {
   return spec(rail).disclosure.find((d) => d.operation === operation) ?? null;
 }

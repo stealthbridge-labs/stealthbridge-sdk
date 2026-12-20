@@ -13,11 +13,13 @@
  */
 import type { InvokeContract } from "../passkey/xdr.js";
 
+/** The assets with a private pool on Testnet. */
 export type PrivateAsset = "EURC" | "USDC" | "XLM";
 
 /** Decimal string with up to 7 places, e.g. "12.5". Never a float. */
 export type DecimalAmount = string;
 
+/** The only network this SDK pays on. */
 export type StellarNetwork = "testnet";
 
 /** Stellar Wallets Kit module ids (2.8.0). `varial` is the former Freighter. */
@@ -29,7 +31,9 @@ export type WalletId =
 /** One signer interface for every wallet; the app never calls a wallet API directly. */
 export interface StellarSigner {
   readonly address: string; // G…
+  /** The signed transaction envelope, base64. */
   signTransaction(xdr: string, opts: { networkPassphrase: string }): Promise<string>;
+  /** The signature over a Soroban authorisation preimage, base64. */
   signAuthEntry(entryXdr: string, opts: { networkPassphrase: string }): Promise<string>;
   /** SEP-53. Absent when the wallet cannot sign arbitrary messages. */
   signMessage?(message: string): Promise<string>;
@@ -46,6 +50,7 @@ export type ShieldedKeySource = "wallet-message" | "device-key"
   /** Passkey account without PRF: a device-held seed; the backup file is required. */
   | "passkey-device-seed";
 
+/** The connected wallet and what it can do. */
 export interface WalletCapabilities {
   walletId: WalletId;
   walletName: string; // e.g. "Varial (formerly Freighter)"
@@ -56,6 +61,7 @@ export interface WalletCapabilities {
   hardware: boolean;
 }
 
+/** A wallet the user can pick. */
 export interface WalletOption {
   id: WalletId;
   name: string;
@@ -73,6 +79,7 @@ export interface ShieldedAddress {
   registered: boolean;
 }
 
+/** What this account holds, publicly and in the private pools. */
 export interface Balances {
   public: Array<{ asset: PrivateAsset; amount: DecimalAmount }>;
   /** From notes this device has synced in the current deployment's pools; `syncedThroughLedger` says how fresh. */
@@ -91,11 +98,13 @@ export interface Balances {
   };
 }
 
+/** What a receipt is for. `shield`, `withdraw` and `register` are public; the others are private. */
 export type PaymentKind = "shield" | "private-send" | "private-receive" | "withdraw" | "register";
 
 /** What a receipt row reveals and to whom. */
 export type Visibility = "private" | "public";
 
+/** A payment Stellar confirmed. Kept on this device only. */
 export interface Receipt {
   id: string; // tx hash, or `note:<id>` for a payment found by scanning
   kind: PaymentKind;
@@ -126,7 +135,9 @@ export type ProgressEvent =
   | { stage: "awaiting-confirmation"; txHash: string }
   | { stage: "confirmed"; txHash: string; ledger: number };
 
+/** Progress and cancelling for long calls. */
 export interface OperationOptions {
+  /** Called at every step, and each second while proving. */
   onProgress?: (event: ProgressEvent) => void;
   signal?: AbortSignal;
 }
@@ -141,6 +152,7 @@ export interface SpendOptions extends OperationOptions {
   hideSender?: boolean;
 }
 
+/** Who a payment proof is for, and why. */
 export interface ProofRequest {
   /** Who the proof is for, e.g. "Example Audit Ltd". Bound into the proof. */
   auditor: string;
@@ -153,6 +165,7 @@ export interface ProofRequest {
 /** Give this to the auditor as a file. It contains no key. */
 export interface PaymentProof { v: 1; type: "stealthbridge-payment-proof"; asset: PrivateAsset; receipt: Record<string, unknown> }
 
+/** The result of checking someone's payment proof. */
 export interface PaymentProofReport {
   /** Every check below passed. */
   valid: boolean;
@@ -173,7 +186,9 @@ export interface PaymentProofReport {
 /** Progress of `moveToCurrentPool`: each stage is tagged with the step it belongs to. */
 export type MoveProgressEvent = ProgressEvent & { step: "withdraw" | "deposit" };
 
+/** Options of `moveToCurrentPool`. */
 export interface MoveOptions {
+  /** Called at every step of both transactions. */
   onProgress?: (event: MoveProgressEvent) => void;
   signal?: AbortSignal;
   /**
@@ -198,6 +213,7 @@ export interface MoveReceipt {
   rows: Receipt["rows"];
 }
 
+/** Why a call failed. Codes are stable: new ones may be added, existing ones keep their meaning. */
 export type PrivateErrorCode =
   | "WALLET_REJECTED"
   | "UNSUPPORTED_WALLET"
@@ -281,6 +297,7 @@ export type PrivateErrorCode =
   /** StealthBridge's service refused or didn't answer (`BusinessApiError.status`). */
   | "SERVICE";
 
+/** Private payments for one connected account. One call at a time. */
 export interface PrivateClient {
   /**
    * The configured pools' code check (run before the first proof): `ok`, or
@@ -289,23 +306,32 @@ export interface PrivateClient {
    */
   poolCodeStatus(): Promise<Array<{ pool: string; state: "ok" | "archived" }>>;
   readonly network: StellarNetwork;
+  /** Every supported wallet, installed or not. */
   listWallets(): Promise<WalletOption[]>;
+  /** Connects a wallet. It signs a message that opens the private balance on this device; that can't move funds. */
   connect(walletId: WalletId): Promise<WalletCapabilities>;
+  /** The connected wallet, or null. */
   capabilities(): WalletCapabilities | null;
+  /** Closes the session. Keys and notes stay on this device, encrypted. */
   disconnect(): Promise<void>;
 
+  /** The address others pay privately. */
   getShieldedAddress(): Promise<ShieldedAddress>;
   /** Opt in to the public key registry (a public transaction). */
   register(opts?: OperationOptions): Promise<Receipt>;
 
+  /** Adds money to the private balance. A public transaction. */
   shield(asset: PrivateAsset, amount: DecimalAmount, opts?: OperationOptions): Promise<Receipt>;
   /** `to` is a shielded address, or a G… account listed in the registry. */
   sendPrivately(to: string, asset: PrivateAsset, amount: DecimalAmount, opts?: SpendOptions): Promise<Receipt>;
+  /** Moves money from the private balance to a Stellar account. A public transaction. */
   withdraw(to: string, asset: PrivateAsset, amount: DecimalAmount, opts?: SpendOptions): Promise<Receipt>;
   /** Whether `hideSender` can be offered (a relay is configured; it may still be unavailable). */
   hideSenderAvailable(): boolean;
 
+  /** Looks for payments to this device up to the latest ledger. */
   sync(opts?: OperationOptions): Promise<{ syncedThroughLedger: number; newReceipts: number }>;
+  /** Balances as of the last sync. */
   balances(): Promise<Balances>;
   /**
    * After a pool redeploy (`previousDeployment`): withdraw everything this
@@ -315,6 +341,7 @@ export interface PrivateClient {
    * balance and this throws `MOVE_INCOMPLETE`; it never reports success early.
    */
   moveToCurrentPool(asset: PrivateAsset, opts?: MoveOptions): Promise<MoveReceipt>;
+  /** Every payment this device knows about. */
   receipts(): Promise<Receipt[]>;
   /**
    * Prove payments you received to one named auditor, with upstream's
@@ -337,8 +364,10 @@ export interface PrivateClient {
 
   /** Encrypted backup file (passphrase-protected). */
   backupKeys(passphrase: string): Promise<Blob>;
+  /** Puts the keys from a backup file on this device. Connect afterwards. */
   restoreKeys(file: Blob, passphrase: string): Promise<void>;
   /** Removes shielded keys and notes from this device. */
   forgetKeys(): Promise<void>;
+  /** When this device last made or restored a backup, or null. */
   lastBackupAt(): Promise<string | null>;
 }

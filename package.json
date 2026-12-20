@@ -41,6 +41,10 @@
       "import": "./dist/private/index.js",
       "default": "./dist/private/index.js"
     },
+    "./private/node": {
+      "types": "./dist/private/node/index.d.ts",
+      "node": "./dist/private/node/index.js"
+    },
     "./passkey": {
       "types": "./dist/passkey/index.d.ts",
       "import": "./dist/passkey/index.js",
@@ -66,17 +70,21 @@
     "provenance": true
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.node.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.node.json --noEmit",
     "check:version": "node -e 'const fs=require(\"node:fs\");const pkg=JSON.parse(fs.readFileSync(\"package.json\",\"utf8\"));const semver=/^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$/;if(!pkg.version||!semver.test(pkg.version)){console.error(`Invalid SemVer: ${pkg.version}`);process.exit(1);}if(process.env.GITHUB_REF&&process.env.GITHUB_REF.startsWith(\"refs/tags/v\")){const tag=process.env.GITHUB_REF.replace(/^refs\\/tags\\/v/,\"\");if(tag!==pkg.version){console.error(`Version mismatch: tag v${tag} !== package.json ${pkg.version}`);process.exit(1);}}console.log(`SDK version verified: ${pkg.name}@${pkg.version}`);'",
     "test": "npm run build && node --test --test-concurrency=1 tests/*.test.mjs",
+    "test:network": "npm run build && tests/network/run-local.sh",
     "test:package": "npm run build && node --test --test-concurrency=1 tests/package.test.mjs",
-    "verify": "npm run check:version && npm run check:api-types && npm run typecheck && npm run check:package && npm test",
+    "verify": "npm run check:version && npm run check:api-types && npm run typecheck && npm run check:package && npm test && npm run test:packages",
     "generate:api-types": "node scripts/generate-api-types.mjs",
     "check:api-types": "node scripts/generate-api-types.mjs --check",
     "check:package": "npm run build && publint --strict && attw --pack . --profile esm-only",
     "changeset": "changeset",
-    "version-packages": "changeset version && node scripts/sync-sdk-version.mjs"
+    "version-packages": "changeset version && node scripts/sync-sdk-version.mjs",
+    "build:packages": "tsc -p packages/react && tsc -p packages/cli",
+    "test:packages": "npm run build:packages && node --test --test-concurrency=1 packages/*/tests/*.test.mjs && npm run check:package -w packages/react -w packages/cli",
+    "docs": "node tools/docs/check-errors.mjs && npm ci --prefix tools/docs --ignore-scripts --no-audit --no-fund && npm exec --prefix tools/docs -- typedoc --options tools/docs/typedoc.config.mjs"
   },
   "dependencies": {
     "@cloudflare/blindrsa-ts": "0.4.6",
@@ -85,8 +93,13 @@
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.6",
     "@changesets/cli": "3.2.0",
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.4",
     "esbuild": "0.28.2",
+    "happy-dom": "21.0.4",
     "publint": "0.3.25",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "typescript": "^7.0.0"
   },
   "peerDependencies": {
@@ -100,5 +113,9 @@
     "stellar-private-payments": {
       "optional": true
     }
-  }
+  },
+  "workspaces": [
+    ".",
+    "packages/*"
+  ]
 }

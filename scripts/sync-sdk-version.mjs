@@ -11,5 +11,13 @@ const lockPath = new URL("../package-lock.json", import.meta.url);
 const lock = JSON.parse(readFileSync(lockPath, "utf8"));
 lock.version = version;
 if (lock.packages?.[""]) lock.packages[""].version = version;
+for (const dir of ["packages/react", "packages/cli"]) {
+  const pkg = JSON.parse(readFileSync(new URL(`../${dir}/package.json`, import.meta.url), "utf8"));
+  if (pkg.version !== version) throw new Error(`${dir} is ${pkg.version}, not ${version}: the three packages release together`);
+  const entry = lock.packages?.[dir];
+  if (!entry) throw new Error(`${dir} is missing from package-lock.json`);
+  entry.version = version;
+  for (const kind of ["dependencies", "peerDependencies"]) if (entry[kind]?.["@stealthbridge/sdk"]) entry[kind]["@stealthbridge/sdk"] = pkg[kind]["@stealthbridge/sdk"];
+}
 writeFileSync(lockPath, JSON.stringify(lock, null, 2) + "\n");
 console.log(`SDK_VERSION = ${version} (package-lock.json too)`);

@@ -1,13 +1,17 @@
 import {canonicalStellarAccountAddress} from "./wallet.js";
+/** What the person uses StealthBridge for. */
 export type ProfileUseCase="personal"|"business"|"both";
+/** The preferences a person can change. */
 export interface ProfilePreferences{
  display_name:string;
  use_case:ProfileUseCase;
  residence_country:string|null;
 }
+/** Saved preferences and when they changed. */
 export interface CustomerProfile extends ProfilePreferences{
  updated_at_unix:number;
 }
+/** The API's answer for a profile. */
 export interface AccountProfileEnvelope{
  schema_version:1;
  network:"testnet";
@@ -19,6 +23,7 @@ export interface AccountProfileEnvelope{
 }
 const exact=(v:Record<string,unknown>,keys:string[])=>
  Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
+/** Whether these preferences can be saved. */
 export function validProfilePreferences(data:unknown):data is ProfilePreferences{
  if(!data||typeof data!=="object"||Array.isArray(data))return false;
  const v=data as Record<string,unknown>;
@@ -30,6 +35,7 @@ export function validProfilePreferences(data:unknown):data is ProfilePreferences
   (v.residence_country===null||typeof v.residence_country==="string"&&
    /^[A-Z]{2}$/.test(v.residence_country));
 }
+/** Whether the API's answer is a complete profile for this account. */
 export function validAccountProfileEnvelope(data:unknown,address:string):data is AccountProfileEnvelope{
  const expected=canonicalStellarAccountAddress(address);
  if(!expected||!data||typeof data!=="object"||Array.isArray(data))return false;
@@ -61,6 +67,7 @@ export async function readCustomerProfile(address:string,options:{fetchImpl?:typ
  if(!validAccountProfileEnvelope(data,address))throw new Error("Invalid customer profile response");
  return data;
 }
+/** Saves the signed-in account's preferences. */
 export async function saveCustomerPreferences(address:string,prefs:ProfilePreferences,
  options:{fetchImpl?:typeof fetch}={}):Promise<AccountProfileEnvelope>{
  if(!canonicalStellarAccountAddress(address)||!validProfilePreferences(prefs))

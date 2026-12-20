@@ -1,12 +1,16 @@
 import {canonicalStellarAccountAddress} from "./wallet.js";
 
+/** A member's role in an organisation. */
 export type OrganizationTeamRole="owner"|"admin"|"operator"|"approver"|"viewer";
+/** A member of an organisation. */
 export type OrganizationTeamMember={
  account_address:string;role:OrganizationTeamRole;joined_at_unix:number
 };
+/** A Stellar account linked to the organisation. */
 export type OrganizationTeamAccount={
  id:string;display_name:string;status:"pending"|"active";your_role:"owner"|"admin"
 };
+/** An organisation's team as the API reported it. */
 export type OrganizationTeamSnapshot={
  schema_version:1;network:"testnet";source:"neon-organization-team";
  account_address:string;organization:OrganizationTeamAccount;
@@ -100,10 +104,12 @@ export async function readOrganizationTeam(
 export type TeamChange=
  |{action:"change_role";account_address:string;role:OrganizationTeamRole}
  |{action:"remove";account_address:string};
+/** What changed, as the API recorded it. */
 export type TeamChangeResult={
  organization_id:string;account_address:string;action:"role_changed"|"removed";
  from_role:OrganizationTeamRole;role:OrganizationTeamRole|null;event_id:string
 };
+/** The roles a member can be given. */
 export const ASSIGNABLE_ROLES:readonly OrganizationTeamRole[]=["owner","admin","operator","approver","viewer"];
 /** Mirrors the backend rule: owners change anyone else; admins only operators, approvers and viewers, never to admin or owner. */
 export function mayChange(actor:OrganizationTeamRole,target:OrganizationTeamRole,next?:OrganizationTeamRole):boolean{
@@ -112,6 +118,7 @@ export function mayChange(actor:OrganizationTeamRole,target:OrganizationTeamRole
  if(actor==="admin")return limited(target)&&(next===undefined||limited(next));
  return false;
 }
+/** Whether this change to a team is well formed. */
 export function validTeamChange(value:unknown):value is TeamChange{
  if(!value||typeof value!=="object"||Array.isArray(value))return false;
  const v=value as Record<string,unknown>;
@@ -120,6 +127,7 @@ export function validTeamChange(value:unknown):value is TeamChange{
  if(v.action==="remove")return exact(v,["action","account_address"])&&addr;
  return false;
 }
+/** Whether the API's answer is a complete result for this organisation. */
 export function validTeamChangeResult(value:unknown,organizationId:string):value is TeamChangeResult{
  if(!value||typeof value!=="object"||Array.isArray(value))return false;
  const v=value as Record<string,unknown>;
@@ -128,6 +136,7 @@ export function validTeamChangeResult(value:unknown,organizationId:string):value
   (v.action==="role_changed"&&roles.has(String(v.role))||v.action==="removed"&&v.role===null)&&
   roles.has(String(v.from_role))&&typeof v.event_id==="string"&&UUID.test(v.event_id);
 }
+/** Changes a member's role or removes them. The API decides whether you may. */
 export async function changeTeam(organizationId:string,change:TeamChange,fetchImpl:typeof fetch=fetch):Promise<TeamChangeResult>{
  if(!UUID.test(organizationId)||!validTeamChange(change))throw new TypeError("Invalid team change.");
  const response=await fetchImpl("/api/account/organizations/"+organizationId+"/team",{

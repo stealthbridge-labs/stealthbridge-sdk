@@ -83,7 +83,7 @@ const utf8 = new TextEncoder();
 const fromB64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const notABackup = () => new PrivateError("INVALID_INPUT", "This is not a StealthBridge key backup.");
 
-function checkPassphrase(passphrase: string): void {
+export function checkPassphrase(passphrase: string): void {
   if (typeof passphrase !== "string" || passphrase.length < 12) throw new PrivateError("INVALID_INPUT", "Use a passphrase of at least 12 characters.");
 }
 

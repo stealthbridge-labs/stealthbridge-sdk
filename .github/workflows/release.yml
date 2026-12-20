@@ -53,6 +53,15 @@ jobs:
       - name: Publish with provenance to the channel for this version
         if: steps.published.outputs.already == 'false'
         run: npm publish --tag "${CHANNEL}" --provenance --access public
+      - name: Publish the React and CLI packages at the same version
+        # npm can't create a package from CI. Until the owner has published a name once, it is skipped.
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          for name in react cli; do
+            if ! npm view "@stealthbridge/${name}" name >/dev/null 2>&1; then echo "::notice::@stealthbridge/${name} doesn't exist on npm yet, so it was not published"; continue; fi
+            if npm view "@stealthbridge/${name}@${VERSION}" version >/dev/null 2>&1; then continue; fi
+            npm publish --workspace "packages/${name}" --tag "${CHANNEL}" --provenance --access public
+          done
       - name: CycloneDX SBOM of the production dependencies
         run: npm sbom --package-lock-only --omit=dev --sbom-format cyclonedx --sbom-type library > sbom.cdx.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

@@ -1,5 +1,7 @@
 import {canonicalStellarAccountAddress} from "./wallet.js";
+/** A member's role in an organisation. */
 export type AccountMemberRole="owner"|"admin"|"operator"|"approver"|"viewer";
+/** An organisation the account belongs to. */
 export interface AccountOrganization {
  id:string;
  display_name:string;
@@ -21,6 +23,7 @@ const roles=new Set(["owner","admin","operator","approver","viewer"]);
 function exactKeys(value:Record<string,unknown>,keys:string[]):boolean{
  return Object.keys(value).length===keys.length&&keys.every(k=>Object.hasOwn(value,k));
 }
+/** Whether the API's answer is a complete directory for this account. */
 export function validAccountDirectory(value:unknown,address:string):value is AccountDirectory {
  const expected=canonicalStellarAccountAddress(address);
  if(!expected||!value||typeof value!=="object"||Array.isArray(value))return false;

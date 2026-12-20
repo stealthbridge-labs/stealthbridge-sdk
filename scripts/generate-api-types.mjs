@@ -13,6 +13,7 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const schemaPath=path.join(root,"specs/backend-openapi.v0.3.yaml");
 const outputPath=path.join(root,"src/generated/api-wire.ts");
 const NAMES=["ErrorDetail","ErrorEnvelope","NetworkStatus","Readiness","TransactionObservation"];
+const DOCS={ErrorDetail:"Why a request failed.",ErrorEnvelope:"The API's error answer.",NetworkStatus:"The network as the API last saw it.",Readiness:"Whether the API and what it depends on are up.",TransactionObservation:"A transaction as the API found it on the ledger."};
 
 function wireType(lines) {
  const description=lines.join(" ");
@@ -87,6 +88,7 @@ function generate(yaml) {
   }
   if(!props.size||[...required].some(key=>!props.has(key)))
    throw new Error("Schema properties/required keys mismatch: "+name);
+  result.push("/** "+DOCS[name]+" */");
   result.push("export interface Api"+name+" {");
   for(const [key,descriptor] of props){
    const ts=wireType(descriptor);

@@ -85,6 +85,18 @@ const expectedPackageFiles = [
   "dist/private/isolation.js",
   "dist/private/keystore.d.ts",
   "dist/private/keystore.js",
+  "dist/private/node/account.d.ts",
+  "dist/private/node/account.js",
+  "dist/private/node/deployment.d.ts",
+  "dist/private/node/deployment.js",
+  "dist/private/node/index.d.ts",
+  "dist/private/node/index.js",
+  "dist/private/node/key-file.d.ts",
+  "dist/private/node/key-file.js",
+  "dist/private/node/web-worker.d.ts",
+  "dist/private/node/web-worker.js",
+  "dist/private/node/worker-globals.d.ts",
+  "dist/private/node/worker-globals.js",
   "dist/private/pool-code.d.ts",
   "dist/private/pool-code.js",
   "dist/private/relay-tokens.d.ts",
@@ -136,12 +148,13 @@ const budgets = {
   // Argon2id itself is the @noble/hashes dependency, not packed here.
   // Measured 139,805 B after the anonymous relay tokens (#73); blind RSA itself is a dependency, not packed here.
   // Measured 167,413 B packed, 576,146 B unpacked after the business, treasury and payment proof modules (#72, #70, #71).
-  packedBytes: 176_000,
+  // 0.5.0 Node runtime (`./private/node`, sdk#62): about 12 KB packed.
+  packedBytes: 190_000,
   // Reviewed observation-health .js and .d.ts add 2,841 bytes over v0.2.
   // Additional typed platform capability validators remain dependency-free.
   // Preserve a bounded size budget with reviewed headroom.
   // CI measured 172,355 B after adding the strictly scoped customer
-  // membership .d.ts and .js. Keep under 176 KB (3.6 KB headroom).
+  // membership .d.ts and .js. 
   // Reviewed lifecycle amendment/withdrawal module grows the typed JS and declaration
   // package grew to a measured 200,089 B after adding the strict invitation client.
   // Preserve 2,911 bytes headroom, not an unbounded budget.
@@ -169,7 +182,7 @@ const budgets = {
   // Measured 464,668 B after the versioned Argon2id backup format and keystore hardening (C3, #49).
   // Measured 472,200 B unpacked at 0.4.0 (generated CHANGELOG + README release notes).
   // Relay tokens (#73) add about 11 KB of code, declarations and docs.
-  unpackedBytes: 600_000,
+  unpackedBytes: 650_000,
   // Reviewed 22,718-byte full bundle after restoring read-only governance and platform clients.
   // Allow bounded headroom, not a blanket removal of browser-size limits.
   // 25,755 measured after adding strictly validated, dependency-free governance snapshot.
@@ -313,6 +326,10 @@ describe("published package contract", { concurrency: false }, () => {
         types: "./dist/private/index.d.ts",
         import: "./dist/private/index.js",
         default: "./dist/private/index.js"
+      },
+      "./private/node": {
+        types: "./dist/private/node/index.d.ts",
+        node: "./dist/private/node/index.js"
       },
       "./passkey": {
         types: "./dist/passkey/index.d.ts",

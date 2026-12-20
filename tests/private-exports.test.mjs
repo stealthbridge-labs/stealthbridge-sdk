@@ -99,3 +99,10 @@ test("the passkey entry is exported with types, and its graph is browser-only", 
     assert.ok(name in mod, `missing runtime export ${name}`);
   }
 });
+
+test("the Node entry is separate: only Node can load it, and browser entries never import it", async () => {
+  assert.deepEqual(pkg.exports["./private/node"], { types: "./dist/private/node/index.d.ts", node: "./dist/private/node/index.js" });
+  for (const entry of ["index.js", "private/index.js", "passkey/index.js", "business/index.js", "treasury/index.js"]) {
+    for (const file of (await graph(path.join(root, "dist", entry))).keys()) assert.doesNotMatch(path.relative(root, file), /private\/node\//, `${entry} reaches Node code`);
+  }
+});

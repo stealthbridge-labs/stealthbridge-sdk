@@ -62,6 +62,7 @@ export function passkeyRuleIds(account: string, root: Invocation, profile: Passk
   });
 }
 
+/** The digest a signer of the account approves. */
 export async function authDigest(account: string, ruleIds: number[], payload: Uint8Array): Promise<Uint8Array> {
   return sha256(encodeScVal(authDigestPreimage(account, ruleIds, payload)));
 }
@@ -82,6 +83,7 @@ export function passkeyAuthPayload(o: {
   return struct({ context_rule_ids: vec(o.ruleIds.map(u32)), signers: { type: "map", value: [[signer, bytes(encodeScVal(sigData))]] } });
 }
 
+/** A passkey that can approve for an account. */
 export interface PasskeySigningKey {
   account: string;
   /** P-256 point ‖ credential id, as stored on-chain. */
@@ -92,6 +94,7 @@ export interface PasskeySigningKey {
   assert(challenge: Uint8Array): Promise<Assertion>;
 }
 
+/** The network and expiry an approval is bound to. */
 export interface EntrySignOptions {
   networkPassphrase: string;
   /** Last ledger the signature is valid for. */

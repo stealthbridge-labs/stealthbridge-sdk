@@ -1,0 +1,31 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "../..",
+    "jsx": "react-jsx",
+    "types": [
+      "node"
+    ],
+    "typeRoots": [
+      "../../node_modules/@types"
+    ],
+    "ignoreDeprecations": "6.0",
+    "paths": {
+      "@stealthbridge/sdk": [
+        "../../src/index.ts"
+      ],
+      "@stealthbridge/sdk/private": [
+        "../../src/private/index.ts"
+      ],
+      "@stealthbridge/sdk/private/node": [
+        "../../src/private/node/index.ts"
+      ]
+    }
+  },
+  "include": [
+    "../../src/**/*.ts",
+    "../../packages/*/src/**/*"
+  ],
+  "exclude": []
+}

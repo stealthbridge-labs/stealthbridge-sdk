@@ -8,6 +8,7 @@ import { PrivateError } from "./errors.js";
  */
 const PREFIX = "sbz1:";
 
+/** The `sbz1:…` address for a pair of public shielded keys (hex). */
 export function formatShieldedAddress(notePublicKey: string, encryptionPublicKey: string): string {
   return `${PREFIX}${strip(notePublicKey)}:${strip(encryptionPublicKey)}`;
 }
@@ -16,10 +17,12 @@ function strip(hex: string): string {
   return (hex.startsWith("0x") ? hex.slice(2) : hex).toLowerCase();
 }
 
+/** Someone to pay: a Stellar account or shielded keys. */
 export type Recipient =
   | { kind: "account"; address: string }
   | { kind: "keys"; notePublicKey: string; encryptionPublicKey: string };
 
+/** Reads a private address (`sbz1:…`) or a Stellar account (`G…`). Throws `INVALID_INPUT`. */
 export function parseRecipient(to: string): Recipient {
   const text = to.trim();
   if (text.startsWith(PREFIX)) {
