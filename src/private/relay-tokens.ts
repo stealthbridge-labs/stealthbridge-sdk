@@ -8,9 +8,10 @@
  * signed blinded while the user is signed in, and unblinds the signatures
  * itself. The server has never seen a token until it is spent.
  *
- * Fetch them ahead of time (`refill()` after sign-in and after a payment):
- * a token fetched just before it is spent can be guessed at by timing and IP
- * address. Tokens are kept sealed in the key store and removed before use, so
+ * Fetch them ahead of time (`refill()` when the user opens the app): a token
+ * fetched just before it is spent can be guessed at by timing and IP address.
+ * A refill asks for a full batch, and only when half are gone, so the server
+ * can't read from it how many payments this user just made. Tokens are kept sealed in the key store and removed before use, so
  * none is sent twice, and no error, event or log contains one.
  */
 import { PrivateError } from "./errors.js";
@@ -26,8 +27,9 @@ export interface RelayTokens {
   /** Unexpired tokens on this device. */
   available(): Promise<number>;
   /**
-   * Top up to `target` tokens. Needs the signed-in session. Returns how many
-   * are then available. Calls at the same time share one request.
+   * Gets a full batch when fewer than half of `target` are left, and does
+   * nothing otherwise. Needs the signed-in session. Returns how many are then
+   * available. Calls at the same time share one request.
    */
   refill(): Promise<number>;
   /** Removes one token and returns it. `RELAY_TOKENS_EMPTY` if there is none: call `refill()`. */
@@ -42,7 +44,7 @@ export interface RelayTokensConfig {
   keyUrl: string;
   /** The app's signed-in route that has a batch signed, e.g. "/api/relay/tokens". */
   issueUrl: string;
-  /** Tokens to keep on the device (default 20, at most 40). */
+  /** Tokens to ask for when the device runs low (default 20, at most 40). */
   target?: number;
   /** Default: IndexedDB, as the private client. */
   keyStore?: KeyStore;
@@ -132,9 +134,8 @@ export function createRelayTokens(config: RelayTokensConfig): RelayTokens {
     refill() {
       refilling ??= (async () => {
         for (;;) {
-          const missing = target - (await held()).length;
-          if (missing <= 0) break;
-          const fresh = await issue(missing);
+          if ((await held()).length >= target / 2) break;
+          const fresh = await issue(target);
           await alone(async () => hold([...(await held()), ...fresh]));
         }
         return (await held()).length;
