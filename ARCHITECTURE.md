@@ -2,6 +2,38 @@
 
 A dependency-free TypeScript ESM package (`src/`, built to `dist/`), tested in Node, an isolated TypeScript consumer and a Next.js App Router consumer installed from the packed tarball.
 
+```mermaid
+flowchart TB
+  subgraph D["User's device (browser)"]
+    subgraph PV["@stealthbridge/sdk/private"]
+      C["client.ts<br/>shield, send, sync, withdraw, receipts"]:::device
+      WL["wallets.ts<br/>any Stellar wallet"]:::device
+      KS["sep53.ts, device-key.ts, keystore.ts, backup.ts<br/>shielded keys and their backup"]:::device
+      VU["verified-upstream.ts<br/>checks every engine file's hash"]:::device
+      RP["rpc-pool.ts, pool-code.ts<br/>RPC failover, pool code check"]:::device
+    end
+    PK["@stealthbridge/sdk/passkey<br/>account.ts, webauthn.ts, auth.ts"]:::device
+    U["stellar-private-payments 0.5.0 (upstream)<br/>prover and storage workers: proofs, notes"]:::device
+  end
+  L["Stellar Testnet pools"]:::public
+  H["Pool history service<br/>public events older than ~7 days"]:::server
+  B["StealthBridge relay, through the app<br/>(optional): gets the transaction<br/>and its proof, no keys or notes"]:::server
+  WL -->|"signMessage derives keys"| KS
+  PK -->|"PRF derives keys"| KS
+  KS --> C
+  VU --> U
+  C --> U
+  C --> RP
+  RP -->|"read events, submit"| L
+  C -->|"rebuild old history"| H
+  C -->|"hide the sender"| B
+  classDef device fill:#80f6db,stroke:#031419,color:#031419
+  classDef public fill:#ffd9a0,stroke:#031419,color:#031419
+  classDef server fill:#dfe9ec,stroke:#031419,color:#031419
+```
+
+Green stays on the user's device: keys, notes, witnesses and proving. Orange is public on Stellar. Grey is a StealthBridge server. The main entry `@stealthbridge/sdk` (not drawn) is the read-only backend client and validators; it never signs or proves.
+
 ## Modules
 
 | Module | Purpose |
@@ -13,6 +45,7 @@ A dependency-free TypeScript ESM package (`src/`, built to `dist/`), tested in N
 | `recipient-presence.ts`, `classic-recipient-presence.ts` | Existence checks for recipients (never ownership) |
 | `account-*.ts`, `business-onboarding.ts`, `organization-team.ts`, `team-invites.ts` | Signed-in account clients through the app's BFF |
 | `oz-smart-accounts.ts` | OpenZeppelin `stellar-accounts` v0.8.0 passkey helpers and relay validators (Phase 1b) |
+| `passkey/` | `@stealthbridge/sdk/passkey`: create, restore, use and rotate the `personal-passkey-v1` account |
 | `generated/api-wire.ts` | Types generated from the mirrored OpenAPI |
 
 ## Phase 1 additions
