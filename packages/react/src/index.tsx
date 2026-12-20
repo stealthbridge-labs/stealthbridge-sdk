@@ -67,10 +67,19 @@ export function useReceipts() {
  * is true, check the balance before trying again.
  */
 export function useSendPrivately() {
-  const [store] = useStore();
-  const [state, setState] = useState<OperationState<Awaited<ReturnType<PrivateStoreClient["sendPrivately"]>>>>(PrivateStore.idle);
-  const send = useCallback((input: SendInput) => store.send(input, setState), [store]);
-  const reset = useCallback(() => setState(PrivateStore.idle), []);
+  const [store, { wallet }] = useStore();
+  type Payment = OperationState<Awaited<ReturnType<PrivateStoreClient["sendPrivately"]>>>;
+  // The store replaces this snapshot on each connection, even for the same
+  // address. A late result still goes to the caller that initiated the send.
+  const [last, setLast] = useState<{ wallet: StoreSnapshot["wallet"]; state: Payment } | null>(null);
+  const state = last?.wallet === wallet ? last.state : PrivateStore.idle;
+  const send = useCallback((input: SendInput) => {
+    const session = store.snapshot().wallet;
+    return store.send(input, (next) => {
+      if (store.snapshot().wallet === session) setLast({ wallet: session, state: next });
+    });
+  }, [store]);
+  const reset = useCallback(() => setLast(null), []);
   return useMemo(() => ({ ...state, receipt: state.data, send, reset }), [state, send, reset]);
 }
 

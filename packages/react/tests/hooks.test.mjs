@@ -70,3 +70,39 @@ test("errors are typed, and say whether the payment may have been sent", async (
   await act(async () => { await s.payment.send({ to: "x", asset: "XLM", amount: "9" }); }); await settle();
   assert.equal(s.payment.error.code, "NETWORK"); assert.equal(s.payment.error.mayHaveBeenSent, true); assert.equal(s.payment.status, "error");
 });
+
+test("the send receipt belongs to one connection, even when reconnecting the same wallet", async () => {
+  const c = fake();
+  const s = await render(c);
+  await act(async () => { await s.wallet.connect("varial"); });
+  await settle();
+  await act(async () => { await s.payment.send({ to: "x", asset: "EURC", amount: "1" }); });
+  await settle();
+  assert.equal(s.payment.receipt.id, "paid");
+  await act(async () => { await s.wallet.disconnect(); });
+  assert.equal(s.payment.status, "idle");
+  assert.equal(s.payment.receipt, null);
+  await act(async () => { await s.wallet.connect("varial"); });
+  await settle();
+  assert.equal(s.payment.receipt, null);
+});
+
+test("a wallet switch hides pending progress and late errors from an earlier send", async () => {
+  const c = fake();
+  const s = await render(c);
+  await act(async () => { await s.wallet.connect("varial"); });
+  await settle();
+  let release, payment, switching;
+  c.gate = new Promise((resolve) => { release = resolve; });
+  c.fail = new PrivateError("NETWORK", "Offline");
+  await act(async () => { payment = s.payment.send({ to: "x", asset: "USDC", amount: "1" }); });
+  await settle();
+  assert.equal(s.payment.progress.stage, "proving");
+  await act(async () => { switching = s.wallet.connect("xbull"); });
+  assert.equal(s.payment.progress, null);
+  await act(async () => { release(); await payment; await switching; });
+  await settle();
+  assert.equal(s.wallet.wallet.walletId, "xbull");
+  assert.equal(s.payment.status, "idle");
+  assert.equal(s.payment.error, null);
+});
