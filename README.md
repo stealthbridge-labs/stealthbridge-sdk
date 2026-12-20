@@ -53,6 +53,7 @@ Keys, notes, witnesses and proofs never leave the device through this package.
 
 | Version | npm dist-tag | Status |
 | --- | --- | --- |
+| `0.5.0-beta.1` | `beta` | A dedicated recovery key for passkey accounts (`createRecoveryKey`) and a sign-in key for users without a wallet. |
 | `0.5.0-beta.0` | `beta` | Anonymous relay tokens (`createRelayTokens`): the relays no longer see which signed-in user a payment came from. For testing the app; `0.5.0` follows. |
 | `0.4.0` | `latest` | First release after the confidential-payments reset: `@stealthbridge/sdk/private` (private payments, Testnet) and `@stealthbridge/sdk/passkey` (personal passkey account). Published by the tag-triggered release workflow with npm provenance. Fixes from the independent security review ship as `0.4.x`. |
 | `0.4.0-next.8` | `next` (retired) | Last prerelease on the retired `next` channel, after the confidential-payments reset, with `@stealthbridge/sdk/private` and `@stealthbridge/sdk/passkey` (adds the personal passkey account). Published by the tag-triggered release workflow with npm provenance. |
@@ -206,6 +207,12 @@ if (backupRequired) await download(await backupPasskeyKeys(record, passphrase));
 // Both relays take anonymous tokens instead of the session (see "Hidden sender" below).
 const tokens = createRelayTokens({ keyUrl: `${api}/v1/relay/tokens/key`, issueUrl: "/api/relay/tokens" });
 await tokens.refill(); // while signed in, ahead of time
+
+// Guardian: the user's wallet, or a separate key that isn't linked to it (PRIVACY-MODEL.md, "Passkey accounts"):
+//   const { signer, backup } = await createRecoveryKey(passphrase);  // have the user save `backup` first
+//   await activateRecoveryKey(signer.address, { rpc });              // Testnet: Friendbot creates its account
+//   createPasskeyAccount({ guardian: signer.address, … }); deployPasskeyAccount(record, { guardian: signer, … });
+// Later, to replace a lost passkey: replacePasskey(record, { guardian: await openRecoveryKey(file, passphrase), rpc }).
 
 // 2. Deploy: the guardian wallet authorises the exact deployment (signAuthEntry); the relay pays.
 await deployPasskeyAccount(record, { guardian: walletSigner, rpc: stellarRpc(rpcUrl), relay: accountRelay(`${api}/v1/account/smart-accounts/oz/relay`, { tokens }) });

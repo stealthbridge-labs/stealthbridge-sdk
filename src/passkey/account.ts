@@ -113,6 +113,16 @@ export async function shieldedSeedFromPrf(prf: Uint8Array): Promise<Uint8Array> 
   return new Uint8Array(bits);
 }
 
+/** Shielded seed → sign-in seed (HKDF-SHA256, its own salt and info; one-way). */
+async function signInSeed(seed: Uint8Array): Promise<Uint8Array> {
+  const base = await crypto.subtle.importKey("raw", seed as BufferSource, "HKDF", false, ["deriveBits"]);
+  return new Uint8Array(await crypto.subtle.deriveBits({
+    name: "HKDF", hash: "SHA-256",
+    salt: new TextEncoder().encode("stealthbridge/sign-in/v1") as BufferSource,
+    info: new TextEncoder().encode("sep53-ed25519-seed") as BufferSource,
+  }, base, 256));
+}
+
 /** The account address for a guardian and credential, before deployment. */
 export async function passkeyAccountAddress(guardian: string, credentialId: Uint8Array, networkPassphrase = PERSONAL_PASSKEY_TESTNET.networkPassphrase): Promise<string> {
   if (strkeyPayload(guardian)?.kind !== "G") throw new PrivateError("INVALID_INPUT", "The guardian must be a Stellar account (G…).");
@@ -155,7 +165,7 @@ async function ensureDatabaseKey(store: KeyStore): Promise<Uint8Array> {
 }
 
 export interface CreatePasskeyAccountOptions {
-  /** The user's own Stellar wallet (G…), which can only replace the passkey. It must exist on the network. */
+  /** The recovery key (G…), which can only replace the passkey: the user's own wallet, or one from `createRecoveryKey`. It is public, and must exist on the network before deployment (`activateRecoveryKey`). */
   guardian: string;
   /** Shown by the password manager. Don't use anything private: it may sync. */
   userName: string;
@@ -249,6 +259,14 @@ export interface PasskeyAccount {
   /** The shielded-key identity (SEP-53 only). */
   identity(): Promise<DeviceIdentity>;
   /**
+   * A key that only signs in to an app (SEP-53), for a user without a wallet.
+   * Derived one-way from the account's seed, so it is the same on every
+   * device, and a server that knows it can't tell the shielded address, the
+   * account or the recovery key from it. Asks for the passkey first;
+   * `prompt: false` skips that right after creating or restoring the account.
+   */
+  signInIdentity(o?: { prompt?: boolean }): Promise<DeviceIdentity>;
+  /**
    * Passkey-sign this account's authorisation entry (base64); returns the
    * signed entry. Reads the account from Stellar first: refuses with
    * `ACCOUNT_MISMATCH`, before any prompt, unless this passkey is the
@@ -309,13 +327,12 @@ export async function openPasskeyAccount(record: PasskeyAccountRecord, o: OpenPa
     return withOnChainRules(profile, on.rules);
   };
   let id: DeviceIdentity | null = null;
+  let signInId: DeviceIdentity | null = null;
   const assert = (challenge: Uint8Array, withPrf = false) => assertPasskey({
     rpId: record.rpId, challenge, credentialId, withPrf, ...(o.credentials ? { credentials: o.credentials } : {}),
   });
-  return {
-    record, address: record.address, guardian: record.guardian, keySource: record.keySource, profile,
-    async identity() {
-      if (id) return id;
+  /** This account's seed, from this device or the passkey; checked against the record. The caller wipes it. */
+  const openSeed = async (): Promise<{ seed: Uint8Array; identity: DeviceIdentity }> => {
       let seed = await openSecret(store, seedKey(record.address));
       if (!seed) {
         if (record.keySource !== "passkey-prf") {
@@ -328,12 +345,32 @@ export async function openPasskeyAccount(record: PasskeyAccountRecord, o: OpenPa
         await sealSecret(store, seedKey(record.address), seed);
       }
       const made = await deviceIdentity(seed);
-      seed.fill(0);
       if (made.address !== record.shieldedOwner) {
+        seed.fill(0);
         throw new PrivateError("ACCOUNT_MISMATCH", "These private keys aren't this account's. Nothing was changed.");
       }
-      id = made;
+      return { seed, identity: made };
+  };
+  return {
+    record, address: record.address, guardian: record.guardian, keySource: record.keySource, profile,
+    async identity() {
+      if (!id) {
+        const opened = await openSeed();
+        opened.seed.fill(0);
+        id = opened.identity;
+      }
       return id;
+    },
+    async signInIdentity(so = {}) {
+      if (so.prompt !== false) await assert(crypto.getRandomValues(new Uint8Array(32)));
+      if (!signInId) {
+        const { seed } = await openSeed();
+        const derived = await signInSeed(seed);
+        seed.fill(0);
+        signInId = await deviceIdentity(derived);
+        derived.fill(0);
+      }
+      return signInId;
     },
     async signAuthEntry(entryXdr, so) {
       const { rpc, ...entryOptions } = so;
@@ -609,15 +646,15 @@ export interface PasskeyBackupInput {
   passphrase: string;
 }
 
-/** Decrypt a backup and check it is `account`'s: the seed must give the owner it names. */
-async function keysFromBackup(backup: PasskeyBackupInput, account: string, networkPassphrase: string): Promise<{ seed: Uint8Array; owner: string; databaseKey: Uint8Array; keySource: string }> {
+/** Decrypt a backup and check it is `account`'s (null: whichever account it names): the seed must give the owner it names. */
+async function keysFromBackup(backup: PasskeyBackupInput, account: string | null, networkPassphrase: string): Promise<{ account: string; seed: Uint8Array; owner: string; databaseKey: Uint8Array; keySource: string }> {
   const payload = await decryptBackup(typeof backup.file === "string" ? backup.file : await backup.file.text(), backup.passphrase,
     { networkPassphrase, purposes: ["passkey-account-keys"] });
-  if (payload.wallet !== account) throw new PrivateError("ACCOUNT_MISMATCH", "This backup file is for another account. Nothing was changed.");
+  if (account !== null && payload.wallet !== account) throw new PrivateError("ACCOUNT_MISMATCH", "This backup file is for another account. Nothing was changed.");
   if (!payload.deviceSeed) throw new PrivateError("INVALID_INPUT", "This backup file has no device keys.");
   const seed = fromB64(payload.deviceSeed);
   if ((await deviceIdentity(seed)).address !== payload.owner) { seed.fill(0); throw new PrivateError("INVALID_INPUT", "The backup file is inconsistent."); }
-  return { seed, owner: payload.owner, databaseKey: fromB64(payload.databaseKey), keySource: payload.keySource };
+  return { account: payload.wallet, seed, owner: payload.owner, databaseKey: fromB64(payload.databaseKey), keySource: payload.keySource };
 }
 
 /** Seal the seed for `account`; keep this device's note database key, or take the backup's when there is none. */
@@ -928,8 +965,9 @@ export interface ReplacePasskeyOptions {
 
 /**
  * Guardian recovery: a new passkey on this device replaces the account's
- * passkey. Works from this device's record, or from the account address
- * alone (a new device after losing the passkey; then `backup` is needed).
+ * passkey. Works from this device's record, or on a new device after losing
+ * the passkey from `backup`, which names the account (`{}`; give `account` to
+ * check it is the expected one).
  *
  * Before any prompt it checks the account on Stellar (profile WASM, this
  * guardian) and that the shielded keys are here or in `backup`
@@ -938,11 +976,17 @@ export interface ReplacePasskeyOptions {
  * the guardian's rotation, read back, record stored. The keys stay the same
  * and become device-held: `backupRequired` is true until a backup is saved.
  */
-export async function replacePasskey(target: PasskeyAccountRecord | { account: string }, o: ReplacePasskeyOptions): Promise<{ record: PasskeyAccountRecord; txHash: string; backupRequired: boolean }> {
+export async function replacePasskey(target: PasskeyAccountRecord | { account?: string }, o: ReplacePasskeyOptions): Promise<{ record: PasskeyAccountRecord; txHash: string; backupRequired: boolean }> {
   const profile = o.profile ?? PERSONAL_PASSKEY_TESTNET;
   assertTestnet(profile, "address" in target ? target.networkPassphrase : profile.networkPassphrase);
   const store = o.keyStore ?? new IndexedDbKeyStore();
-  const account = "address" in target ? target.address : target.account;
+  let fromBackup: Awaited<ReturnType<typeof keysFromBackup>> | null = null;
+  const given = "address" in target ? target.address : target.account;
+  if (given === undefined) {
+    if (!o.backup) throw new PrivateError("INVALID_INPUT", "Give the account's address or its key backup file.");
+    fromBackup = await keysFromBackup(o.backup, null, profile.networkPassphrase);
+  }
+  const account = given ?? fromBackup!.account;
   if (strkeyPayload(account)?.kind !== "C") throw new PrivateError("INVALID_INPUT", "The account address must be a contract address (C…).");
   if ("address" in target && target.guardian !== o.guardian.address) throw new PrivateError("INVALID_INPUT", "Connect the recovery wallet named for this account.");
   if (await contractWasm(o.rpc, account) !== profile.accountWasmHash) throw new PrivateError("ACCOUNT_MISMATCH", "That address isn't a StealthBridge passkey account. Nothing was changed.");
@@ -951,9 +995,8 @@ export async function replacePasskey(target: PasskeyAccountRecord | { account: s
 
   // The shielded keys: on this device, or from the backup. Checked before any prompt.
   let seed = await openSecret(store, seedKey(account));
-  let fromBackup: Awaited<ReturnType<typeof keysFromBackup>> | null = null;
   if (o.backup) {
-    fromBackup = await keysFromBackup(o.backup, account, profile.networkPassphrase);
+    fromBackup ??= await keysFromBackup(o.backup, account, profile.networkPassphrase);
     if (seed && (await deviceIdentity(seed)).address !== fromBackup.owner) throw new PrivateError("ACCOUNT_MISMATCH", "This backup holds other private keys than this device's. Nothing was changed.");
     seed?.fill(0);
     seed = fromBackup.seed;
