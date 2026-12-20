@@ -14,8 +14,8 @@ import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createPrivateClient, type PrivateClientConfig } from "../client.js";
 import { PrivateError } from "../errors.js";
-import { PUBLISHED_TESTNET_DEPLOYMENT } from "./deployment.js";
-import { TESTNET_POOLS, withStealthBridgePools } from "../deployment.js";
+import { TESTNET_DEPLOYMENT } from "../testnet-deployment.js";
+import { TESTNET_POOLS } from "../deployment.js";
 import { FileKeyStore } from "./key-file.js";
 import { NodeWorker, errorsOnly, moduleUrl, stopWorkers } from "./web-worker.js";
 
@@ -125,7 +125,7 @@ export async function createNodePrivateClient(o: NodeClientOptions): Promise<Nod
       ...rest,
       network: "testnet", networkPassphrase: networkPassphrase ?? "Test SDF Network ; September 2015",
       rpcUrl: rpcUrl ?? "https://soroban-testnet.stellar.org",
-      deployment: deployment ?? withStealthBridgePools(PUBLISHED_TESTNET_DEPLOYMENT), pools: pools ?? TESTNET_POOLS,
+      deployment: deployment ?? TESTNET_DEPLOYMENT, pools: pools ?? TESTNET_POOLS,
       keyStore: keys, upstreamBaseUrl: `${pathToFileURL(files).href}/`,
       verifiedLoader: {
         fetch: readPackageFile, cacheName: null, threads: true,

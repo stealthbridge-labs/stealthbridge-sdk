@@ -1,0 +1,26 @@
+{
+  "name": "stealthbridge-nextjs-starter",
+  "private": true,
+  "scripts": {
+    "predev": "node scripts/copy-client.mjs",
+    "dev": "next dev",
+    "prebuild": "node scripts/copy-client.mjs",
+    "build": "next build",
+    "start": "next start"
+  },
+  "dependencies": {
+    "@creit-tech/stellar-wallets-kit": "npm:@jsr/creit-tech__stellar-wallets-kit@2.8.0",
+    "@stealthbridge/react": "^0.5.0-beta.3",
+    "@stealthbridge/sdk": "^0.5.0-beta.3",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "stellar-private-payments": "0.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "typescript": "7.0.2"
+  }
+}

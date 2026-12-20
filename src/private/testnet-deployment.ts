@@ -1,5 +1,6 @@
-/** Upstream's published Testnet deployments.json at the pinned commit, so a Node program needs no extra file. */
-import type { DeploymentConfig } from "../client.js";
+/** Upstream's published Testnet deployments.json at the pinned commit, with StealthBridge's own pools, so nobody has to copy that file. */
+import type { DeploymentConfig } from "./client.js";
+import { withStealthBridgePools } from "./deployment.js";
 
 const published = {
   "network": "testnet",
@@ -85,4 +86,5 @@ const published = {
   "networkPassphrase": "Test SDF Network ; September 2015"
 };
 
-export const PUBLISHED_TESTNET_DEPLOYMENT: DeploymentConfig = published;
+/** The Testnet deployment for `createPrivateClient`: upstream's pools and StealthBridge's USDC pool. Pass `TESTNET_POOLS` with it. */
+export const TESTNET_DEPLOYMENT: DeploymentConfig = /* @__PURE__ */ withStealthBridgePools(published);

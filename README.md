@@ -303,17 +303,17 @@ npm install @stealthbridge/sdk stellar-private-payments@0.5.0 \
   @creit-tech/stellar-wallets-kit@npm:@jsr/creit-tech__stellar-wallets-kit@2.8.0
 ```
 
-Serve the pinned package's `js/` and `dist/` folders (`node_modules/stellar-private-payments/`) from your origin, e.g. under `/spp/`, pass that folder as `upstreamBaseUrl`, and pass the deployment's `deployments.json` from the pinned upstream commit. The SDK fetches every file of the upstream client itself (JavaScript, WebAssembly, workers), checks each against the sha256 pinned in the SDK (`UPSTREAM_ARTIFACTS`, generated from the npm tarball whose integrity the privacy lock pins) and only then runs it; circuit files are checked the same way inside the prover worker, and the circuit lock is the pinned `circuits.json`. A file that differs is refused with `ARTIFACT_MISMATCH` and nothing is signed or sent. Verified code is cached in Cache Storage under its sha256 and re-hashed on every read.
+Serve the pinned package's `js/` and `dist/` folders (`node_modules/stellar-private-payments/`) from your origin, e.g. under `/spp/`, pass that folder as `upstreamBaseUrl`. The SDK fetches every file of the upstream client itself (JavaScript, WebAssembly, workers), checks each against the sha256 pinned in the SDK (`UPSTREAM_ARTIFACTS`, generated from the npm tarball whose integrity the privacy lock pins) and only then runs it; circuit files are checked the same way inside the prover worker, and the circuit lock is the pinned `circuits.json`. A file that differs is refused with `ARTIFACT_MISMATCH` and nothing is signed or sent. Verified code is cached in Cache Storage under its sha256 and re-hashed on every read.
 
 ```ts
-import { createPrivateClient, isPrivateError, TESTNET_POOLS, withStealthBridgePools } from "@stealthbridge/sdk/private";
+import { createPrivateClient, isPrivateError, TESTNET_DEPLOYMENT, TESTNET_POOLS } from "@stealthbridge/sdk/private";
 
 const client = createPrivateClient({
   network: "testnet",
   rpcUrl: "https://soroban-testnet.stellar.org",
   horizonUrl: "https://horizon-testnet.stellar.org",   // optional: public balances
   networkPassphrase: "Test SDF Network ; September 2015",
-  deployment: withStealthBridgePools(deployment),      // upstream deployments.json + our USDC pool
+  deployment: TESTNET_DEPLOYMENT,                       // upstream's pinned deployment + our USDC pool
   pools: TESTNET_POOLS,                                 // { XLM, EURC: upstream's pools, USDC: StealthBridge's }
   upstreamBaseUrl: "/spp/",                             // the package's js/ and dist/, verified before use
   wallets: { walletConnect: { projectId, name, description, url, icons } },
@@ -441,6 +441,8 @@ Browser end-to-end test and proving benchmark: `tests/browser/run.mjs` (local qu
 - [`@stealthbridge/cli`](https://github.com/stealthbridge-labs/stealthbridge-sdk/tree/main/packages/cli): the `stealthbridge` command, for people, scripts and monitoring.
 
 Both have the same version number as the SDK.
+
+A complete Next.js app to copy: [`examples/nextjs-starter`](https://github.com/stealthbridge-labs/stealthbridge-sdk/tree/main/examples/nextjs-starter).
 
 ## Security and privacy rules
 

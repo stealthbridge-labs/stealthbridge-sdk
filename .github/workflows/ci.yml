@@ -32,6 +32,8 @@ jobs:
       - name: Verify package version compatibility
         run: npm run check:version
       - run: npm run verify
+      - name: The Next.js starter builds with the packed packages
+        run: node scripts/build-starter.mjs "$RUNNER_TEMP/starter"
       - name: API reference (fails on an undocumented export, a broken link or a missing error code)
         run: npm run docs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
