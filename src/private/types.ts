@@ -304,6 +304,7 @@ export type PrivateErrorCode =
    * pay twice. Check the private balance, then retry with `checkedNotSent`.
    */
   | "PAYOUT_UNCERTAIN"
+  | "PAYOUT_BEING_PAID"
   /** Anchor: it isn't turned on, didn't answer or refused. Nothing was paid. */
   | "ANCHOR_UNAVAILABLE"
   /** Anchor: it asked for something unsafe or different from what the user chose. Nothing was signed or paid. */

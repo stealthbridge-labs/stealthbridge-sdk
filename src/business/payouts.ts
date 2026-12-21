@@ -99,6 +99,12 @@ export interface PayoutsClient {
   reject(organizationId: string, ids: string[]): Promise<Payout[]>;
   /** Cancel requests that nobody has paid yet. */
   cancel(organizationId: string, ids: string[]): Promise<Payout[]>;
+  /**
+   * Claim an approved payout for this device for ten minutes, before paying it.
+   * Another device is refused with `PAYOUT_BEING_PAID`; `claim` is 64 hex
+   * characters the device keeps, so it can claim again after a crash.
+   */
+  claim(organizationId: string, id: string, claim: string): Promise<Payout>;
   /** Name the transaction that paid an approved payout. The service then looks for it on the ledger. */
   recordTransaction(organizationId: string, id: string, txHash: string): Promise<Payout>;
 }
@@ -120,6 +126,9 @@ export function createPayoutsClient(o: { url?: string; fetch?: typeof fetch } = 
     let res: Response;
     try { res = await doFetch(url + query, { cache: "no-store", credentials: "same-origin", ...init }); } catch (cause) {
       throw new BusinessApiError(0, "StealthBridge's service couldn't be reached. Refresh the list before trying again.", { cause });
+    }
+    if (res.status === 409 && ((await res.clone().json().catch(() => null)) as { code?: unknown } | null)?.code === "PAYOUT_BEING_PAID") {
+      throw new PrivateError("PAYOUT_BEING_PAID", "This payout is already being paid from another device. Nothing was sent.");
     }
     if (!res.ok) throw new BusinessApiError(res.status, MESSAGES[res.status] ?? "StealthBridge's service didn't answer. Refresh the list before trying again.");
     const out = readPayoutList(await res.json().catch(() => null), organizationId);
@@ -156,6 +165,10 @@ export function createPayoutsClient(o: { url?: string; fetch?: typeof fetch } = 
     approve: (organizationId, ids) => many(organizationId, "approve", ids),
     reject: (organizationId, ids) => many(organizationId, "reject", ids),
     cancel: (organizationId, ids) => many(organizationId, "cancel", ids),
+    async claim(organizationId, id, claim) {
+      if (!HASH.test(claim)) throw new PrivateError("INVALID_INPUT", "Not a claim.");
+      return (await act(organizationId, { action: "claim", id, claim }, [id]))[0]!;
+    },
     async recordTransaction(organizationId, id, txHash) {
       if (!HASH.test(txHash)) throw new PrivateError("INVALID_INPUT", "Not a transaction hash.");
       return (await act(organizationId, { action: "submitted", id, tx_hash: txHash }, [id]))[0]!;
@@ -219,6 +232,14 @@ export async function payPayout(payout: Payout, o: PayPayoutOptions): Promise<{ 
   }
   if (before === "sending" && !o.checkedNotSent) throw uncertain();
 
+  // One device at a time: the service refuses another device's claim (PAYOUT_BEING_PAID).
+  let claim = journal.get(`${key}:claim`);
+  if (!claim || !HASH.test(claim)) {
+    claim = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, "0")).join("");
+    journal.set(`${key}:claim`, claim);
+  }
+  await o.payouts.claim(o.organizationId, now.id, claim);
+
   journal.set(key, "sending");
   if (journal.get(key) !== "sending") throw new PrivateError("INVALID_INPUT", "This browser can't keep a record of the payment, so it wasn't started. Nothing was sent.");
   let submitted = false;
@@ -244,6 +265,7 @@ export async function payPayout(payout: Payout, o: PayPayoutOptions): Promise<{ 
   journal.set(key, receipt.txHash);
   const recorded = await o.payouts.recordTransaction(o.organizationId, now.id, receipt.txHash);
   journal.remove(key);
+  journal.remove(`${key}:claim`);
   return { payout: recorded, receipt };
 }
 
