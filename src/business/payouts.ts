@@ -228,6 +228,7 @@ export async function payPayout(payout: Payout, o: PayPayoutOptions): Promise<{ 
   if (before && HASH.test(before) && !(retry && before === now.txHash)) {
     const done = await o.payouts.recordTransaction(o.organizationId, now.id, before);
     journal.remove(key);
+    journal.remove(`${key}:claim`);
     return { payout: done, receipt: null };
   }
   if (before === "sending" && !o.checkedNotSent) throw uncertain();
