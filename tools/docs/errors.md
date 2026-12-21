@@ -41,6 +41,7 @@ Unless the table says otherwise, nothing was sent. A payment that failed after t
 | `WALLET_FAILED` | The wallet failed to sign the message that makes the private keys. No other keys were used. | Your wallet didn't answer. Try again. |
 | `ALREADY_DONE` | The ledger shows this was already carried out. | This is already done. |
 | `PAYOUT_NOT_PAYABLE` | The payout isn't approved, or someone else approved it. | This payout can't be paid from here. |
+| `PAYOUT_BEING_PAID` | Another device of the same approver claimed this payout less than ten minutes ago. | This payout is already being paid from another device. |
 | `PAYOUT_UNCERTAIN` | An earlier try may have reached the network. | This may already be paid. Check your private balance first. |
 | `ANCHOR_UNAVAILABLE` | The anchor isn't turned on, didn't answer or refused. The message says which. | The anchor isn't available right now. Nothing was paid. |
 | `ANCHOR_UNTRUSTED` | The anchor's sign-in request or payment details are unsafe or not what the user chose. | The anchor asked for something unexpected, so nothing was signed or paid. |
