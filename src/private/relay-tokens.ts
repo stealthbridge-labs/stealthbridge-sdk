@@ -42,12 +42,18 @@ export interface RelayTokens {
 export interface RelayTokensConfig {
   /**
    * The relay's public key, e.g. "https://…/v1/relay/tokens/key". Read without
-   * the session. Keys aren't published anywhere users could compare them, so a
-   * dishonest server could still give someone a key of their own and recognise
-   * their tokens: this protects against its records, not against its operator
-   * changing the code (PRIVACY-MODEL.md).
+   * the session, and checked against the published list (`keysUrl`) before
+   * any token is signed with it.
    */
   keyUrl: string;
+  /**
+   * The relay's published list of keys, the same for everyone. Default: next
+   * to `keyUrl` ("…/v1/relay/keys") when `keyUrl` ends in "/v1/relay/tokens/key";
+   * otherwise no check. It comes from the same server, so it protects only if
+   * someone else also watches the list: a server that gave one person a key of
+   * their own would have to publish it there (PRIVACY-MODEL.md).
+   */
+  keysUrl?: string;
   /** The app's signed-in route that has a batch signed, e.g. "/api/relay/tokens". */
   issueUrl: string;
   /** Tokens to ask for when the device runs low (default 20, at most 40). */
@@ -76,6 +82,7 @@ function tokenKey(v: unknown): TokenKey | null {
 /** Keeps anonymous relay tokens on this device. The server signs them without seeing them, so its records don't say whose payment a token pays for. */
 export function createRelayTokens(config: RelayTokensConfig): RelayTokens {
   const store = config.keyStore ?? new IndexedDbKeyStore();
+  const keysUrl = config.keysUrl ?? (config.keyUrl.endsWith("/v1/relay/tokens/key") ? config.keyUrl.replace(/\/tokens\/key$/, "/keys") : undefined);
   const target = Math.min(Math.max(1, Math.trunc(config.target ?? 20)), 40);
   const request: typeof fetch = (url, init) => (config.fetch ?? globalThis.fetch)(url, init);
   let refilling: Promise<number> | null = null;
@@ -113,6 +120,13 @@ export function createRelayTokens(config: RelayTokensConfig): RelayTokens {
     const bad = () => new PrivateError("RELAY_UNAVAILABLE", "The relay's token key or signatures aren't valid. Nothing was sent.");
     const key = tokenKey(await answer(config.keyUrl, { credentials: "omit", cache: "no-store" }));
     if (!key) throw bad();
+    if (keysUrl) {
+      // The shared, cacheable copy: no session, and no cache bypass.
+      const list = (await answer(keysUrl, { credentials: "omit" })) as { version?: unknown; keys?: unknown } | null;
+      const listed = list?.version === 1 && Array.isArray(list.keys) &&
+        list.keys.some((k: { keyId?: unknown; n?: unknown; e?: unknown }) => k?.keyId === key.keyId && k?.n === key.n && k?.e === key.e);
+      if (!listed) throw new PrivateError("RELAY_UNAVAILABLE", "The relay's token key isn't on its published list, so it wasn't used. Nothing was sent.");
+    }
     const { RSABSSA } = await import("@cloudflare/blindrsa-ts");
     const suite = RSABSSA.SHA384.PSS.Deterministic();
     const publicKey = await crypto.subtle.importKey("jwk",
