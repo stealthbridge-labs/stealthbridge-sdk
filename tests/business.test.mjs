@@ -16,7 +16,8 @@ function setup(over = {}) {
   const env = { row, sends: 0, bodies: [], offline: false };
   const fetch = async (_url, init) => {
     if (init.body) {
-      if (env.offline) throw new TypeError("offline");
+      // Offline after the claim: the connection drops once the payment has gone out.
+      if (env.offline && JSON.parse(init.body).action !== "claim") throw new TypeError("offline");
       const b = JSON.parse(init.body); env.bodies.push(init.body);
       if (b.action === "submitted") Object.assign(row, { status: "submitted", tx_hash: b.tx_hash });
     }
@@ -39,7 +40,8 @@ test("an approved payout is paid once; a lost connection afterwards only records
   assert.deepEqual([e.sends, done.receipt, done.payout.txHash, e.store.size], [1, null, HASH, 0]);
   await assert.rejects(e.pay(), code("ALREADY_DONE"));
   assert.equal(e.sends, 1);
-  assert.deepEqual(Object.keys(JSON.parse(e.bodies[0])).sort(), ["action", "id", "organization_id", "tx_hash"]);
+  const recorded = e.bodies.map((b) => JSON.parse(b)).find((b) => b.action === "submitted");
+  assert.deepEqual(Object.keys(recorded).sort(), ["action", "id", "organization_id", "tx_hash"]);
 });
 
 test("a crash while submitting stops a second payment until the user has checked", async () => {
