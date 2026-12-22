@@ -9,7 +9,6 @@
 [Architecture](https://github.com/stealthbridge-labs/stealthbridge-sdk/blob/main/ARCHITECTURE.md) · [Privacy model](https://github.com/stealthbridge-labs/stealthbridge-sdk/blob/main/PRIVACY-MODEL.md) · [Changelog](https://github.com/stealthbridge-labs/stealthbridge-sdk/blob/main/CHANGELOG.md) · [Roadmap](https://github.com/stealthbridge-labs/stealthbridge-sdk/blob/main/ROADMAP.md) · [Backend OpenAPI](https://github.com/stealthbridge-labs/stealthbridge-sdk/blob/main/specs/backend-openapi.v0.3.yaml)
 
 ![TypeScript ESM](https://img.shields.io/badge/TypeScript-ESM-0f1c24)
-![Runtime dependencies: 0](https://img.shields.io/badge/runtime%20dependencies-0-0d7867)
 ![Network: Stellar Testnet](https://img.shields.io/badge/network-Stellar%20Testnet-0d7867)
 ![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-0f1c24)
 
@@ -27,7 +26,7 @@
 - [Read-only API client](#read-only-api-client)
 - [Addresses and amounts](#addresses-and-amounts)
 - [Signed-in account clients](#signed-in-account-clients)
-- [Passkey accounts (Phase 1b)](#passkey-accounts-phase-1b)
+- [Passkey accounts](#passkey-accounts)
 - [Business payouts](#business-payouts-stealthbridgesdkbusiness)
 - [Business treasury](#business-treasury-stealthbridgesdktreasury)
 - [Cash in and out](#cash-in-and-out-stealthbridgesdkanchor)
@@ -57,12 +56,13 @@ Keys, notes, witnesses and proofs never leave the device through this package.
 
 | Version | npm dist-tag | Status |
 | --- | --- | --- |
+| `main` (unreleased) | — | Two changes waiting for the next release: relay token keys are checked against the published list (`GET /v1/relay/keys`), and `payPayout` claims a payout for one device before paying (`PAYOUT_BEING_PAID`). The sections below describe `main`. |
 | `0.5.0-beta.3` | `beta` | Cash in and out through a Testnet anchor (`/anchor`), private payments in Node (`/node`), and payments that can't be sent twice after a lost connection. |
 | `0.5.0-beta.2` | `beta` | Business payouts (`/business`), the team treasury (`/treasury`) and payment proofs for auditors. |
 | `0.5.0-beta.1` | `beta` | A dedicated recovery key for passkey accounts (`createRecoveryKey`) and a sign-in key for users without a wallet. |
 | `0.5.0-beta.0` | `beta` | Anonymous relay tokens (`createRelayTokens`): the relays no longer see which signed-in user a payment came from. For testing the app; `0.5.0` follows. |
 | `0.4.0` | `latest` | First release after the confidential-payments reset: `@stealthbridge/sdk/private` (private payments, Testnet) and `@stealthbridge/sdk/passkey` (personal passkey account). Published by the tag-triggered release workflow with npm provenance. Fixes from the independent security review ship as `0.4.x`. |
-| `0.4.0-next.8` | `next` (retired) | Last prerelease on the retired `next` channel, after the confidential-payments reset, with `@stealthbridge/sdk/private` and `@stealthbridge/sdk/passkey` (adds the personal passkey account). Published by the tag-triggered release workflow with npm provenance. |
+| `0.4.0-next.8` | `next` (retired, still points here) | Last prerelease on the retired `next` channel, after the confidential-payments reset, with `@stealthbridge/sdk/private` and `@stealthbridge/sdk/passkey` (adds the personal passkey account). Published by the tag-triggered release workflow with npm provenance. |
 | `0.3.0` | — | Published before the reset (MIT); deprecated. Contains the removed public-payment and corridor APIs; do not build new work on it. |
 
 `0.4.0` was released before the independent security review finished (owner decision, 2026-12-16); review fixes follow as `0.4.x`. Releases follow [CONTRIBUTING.md › Versions and releases](https://github.com/stealthbridge-labs/stealthbridge-sdk/blob/main/CONTRIBUTING.md#versions-and-releases): stable versions on `latest`, rare `-beta.N` builds on `beta`.
@@ -73,7 +73,8 @@ Keys, notes, witnesses and proofs never leave the device through this package.
 | Read-only backend client (readiness, features, network, recipients, transactions) | **Available** |
 | Address and amount helpers | **Available** |
 | Signed-in account clients (through the app's BFF) | **Available** |
-| OpenZeppelin passkey-account helpers | **Available**, used from Phase 1b |
+| Passkey accounts (`@stealthbridge/sdk/passkey`) and the older OpenZeppelin kit helpers | **Available, Testnet only** |
+| Business payouts (`/business`), team treasury (`/treasury`), cash in and out (`/anchor`), Node client (`/private/node`) | **Beta only**, Testnet only: not in `0.4.0` (`latest`); all four are in `0.5.0-beta.3` |
 | Private payments: wallets, shielded keys, shield / send / scan / withdraw, receipts, key backup | **Released, Testnet only** (`@stealthbridge/sdk/private`; upstream pool code unaudited) |
 
 Everything targets **Stellar Testnet with test assets**. Mainnet is refused.
@@ -84,7 +85,9 @@ Everything targets **Stellar Testnet with test assets**. Mainnet is refused.
 npm install @stealthbridge/sdk
 ```
 
-Requirements: Node 22+ or a modern browser. ESM only (`import`, no `require`). No runtime dependencies.
+Requirements: Node 22+ or a modern browser. ESM only (`import`, no `require`).
+
+Dependencies (from `package.json`): `@cloudflare/blindrsa-ts` (relay tokens) and `@noble/hashes`. Two optional peer dependencies are needed only for private payments: `stellar-private-payments` 0.5.0 and `@creit-tech/stellar-wallets-kit` 2.8.0 (see [Private payments](#private-payments-stealthbridgesdkprivate)).
 
 ## Quick start
 
@@ -120,7 +123,7 @@ Two rails, typed separately because they hide different things. Values mirror th
 
 | Export | What it is |
 | --- | --- |
-| `PERSONAL_SHIELDED_POOL` | Stellar Private Payments at `95f1e45` (cli-v0.5.0): pinned Testnet pools (XLM and EURC, with and without a global view key), token contracts, WASM hashes, authorisation tree for smart accounts, `release: { testnet: "enabled-test-assets", mainnet: "NO_GO" }`, blockers, disclosure model |
+| `PERSONAL_SHIELDED_POOL` | Stellar Private Payments at `95f1e45` (cli-v0.5.0): pinned Testnet pools (XLM and EURC, with and without a global view key; StealthBridge's own USDC pool in `stealthbridgePools`), token contracts, WASM hashes, authorisation tree for smart accounts, `release: { testnet: "enabled-test-assets", mainnet: "NO_GO" }`, blockers, disclosure model |
 | `BUSINESS_CONFIDENTIAL_TOKEN` | OpenZeppelin Confidential Token v0.8.0: `release: { testnet: "not-built", mainnet: "NO_GO" }` |
 | `railEnabled(rail, network)` | `true` only if the lock allows that rail on that network |
 | `assertRailEnabled(rail, network)` | Throws `PrivacyRailUnavailableError` otherwise; there is no override, and the network is required |
@@ -132,7 +135,7 @@ What a private payment reveals:
 | Operation | Public | Hidden |
 | --- | --- | --- |
 | `deposit` | Depositor, amount, time, fee payer, pool | Note owner |
-| `shielded-transfer` | **Sender (the submitting address, in Phase 1)**, time, fee payer, pool | Recipient, amount |
+| `shielded-transfer` | **The submitting address** (yours, or a shared relay account with `hideSender`), time, fee payer, pool | Recipient, amount |
 | `withdrawal` | Recipient, amount, time, fee payer | Which note paid for it |
 
 ## Read-only API client
@@ -195,7 +198,7 @@ For the StealthBridge app, these call its BFF (`/api/account/*`), which signs ea
 
 Members, roles and removal: `readOrganizationTeam`, `changeTeam`. Invitation links: `submitTeamInviteAction`.
 
-## Passkey accounts (Phase 1b)
+## Passkey accounts
 
 `@stealthbridge/sdk/passkey` is the personal passkey account (`personal-passkey-v1`, OpenZeppelin `stellar-accounts` v0.8.0, contracts `accounts/`) on Stellar Testnet: a device passkey instead of a seed phrase, allowed only to deposit into the locked shielded pools, with the user's own Stellar wallet as guardian (it can only replace the passkey). Browser-only: WebAuthn and Web Crypto.
 
@@ -359,7 +362,7 @@ const receipts = await client.receipts();               // each row says private
 | Progress | `onProgress` receives `preparing`, `proving` (elapsed time, no fake percentage), `awaiting-signature`, `submitting`, `awaiting-confirmation`, `confirmed`. |
 | Pool code check | Before the first proof in a session the SDK reads each configured pool's instance (`getLedgerEntries`) and checks its WASM hash against the privacy lock. A pool that runs other code, is missing, or isn't in the lock refuses with `POOL_CODE_MISMATCH` before anything is proved or sent. Archived instances are reported by `poolCodeStatus()` as `archived` (same code; a transaction restores them). Your own pools: pass `poolCode: { <contract id>: <wasm sha256> }`. |
 | RPC endpoints | `rpcUrl` is primary; `rpcUrls` adds fallbacks, tried in order when an endpoint is down, returns HTTP 5xx or rate-limits (429). With fallbacks set, each endpoint's `getNetwork` passphrase must equal `networkPassphrase`, so failover never lands on another network. The SDK's own reads fail over per request; the upstream client takes one URL, so at connect it gets the first endpoint whose `getHealth` is healthy. A managed provider (several serve RPC and Horizon on one endpoint) plugs in as another entry, e.g. `rpcUrls: ["https://<provider>/<your-key>"]`; keep provider keys out of public client bundles unless the provider issues browser-safe, origin-restricted keys. |
-| History | Stellar RPC keeps about 7 days of events. A device that has to rebuild older pool history (new device, or pools older than the window) needs a history service: pass `bootnodeUrl`, an upstream SPP bootnode that follows the same contracts. The RPC stays primary; upstream reads the bootnode only for ledgers the RPC no longer holds, and the bootnode sees the device's IP and timing, never keys or notes. Without one, such a device gets `HISTORY_UNAVAILABLE` at connect instead of a timeout mid-payment. The bootnode is untrusted: after each catch-up the upstream client compares every synced contract with its on-chain `event_chain()` and refuses reads and spends on any difference, which the SDK reports as `HISTORY_MISMATCH`; at spend time the pool also checks the proof's Merkle root and nullifiers. |
+| History | Stellar RPC keeps about 7 days of events. A device that has to rebuild older pool history (new device, or pools older than the window) needs a history service: pass `bootnodeUrl`, an upstream SPP bootnode that follows the same contracts (StealthBridge runs one at `https://stealthbridge-backend.vercel.app/v1/history`). The RPC stays primary; upstream reads the bootnode only for ledgers the RPC no longer holds, and the bootnode sees the device's IP and timing, never keys or notes. Without one, such a device gets `HISTORY_UNAVAILABLE` at connect instead of a timeout mid-payment. The bootnode is untrusted: after each catch-up the upstream client compares every synced contract with its on-chain `event_chain()` and refuses reads and spends on any difference, which the SDK reports as `HISTORY_MISMATCH`; at spend time the pool also checks the proof's Merkle root and nullifiers. |
 | Hidden sender | `sendPrivately(…, { hideSender: true })` and `withdraw(…, { hideSender: true })` submit through the StealthBridge relay (`relayUrl`): it leases one of a few shared channel accounts, upstream builds the pool transaction with that channel as source and pool `sender`, the relay signs only that `transact` (locked pool, no deposit, capped fee) and upstream submits. The ledger shows the channel, not you; the notes stay yours. The relay sees the transaction it signs and the device's IP address, never keys or the session: each payment spends one anonymous token from `relayTokens` (`createRelayTokens`), which the server signed without seeing it. Call `refill()` when the user opens the app, not right before or after a payment; it asks for a full batch only when fewer than half are left. `RELAY_TOKENS_EMPTY` means there are none left. If the relay fails the call fails with a `RELAY_*` code; it never falls back to your address. Deposits always come from your own account. |
 | Confirmation | A receipt exists only after the transaction is read back from Stellar RPC as `SUCCESS`. |
 | Errors | Every failure is a `PrivateError` with a stable `code`: `WALLET_REJECTED`, `UNSUPPORTED_WALLET`, `INSUFFICIENT_BALANCE`, `POOL_REFUSED`, `PROOF_FAILED`, `NETWORK`, `KEYS_MISSING`, `INVALID_INPUT`, `MAINNET_BLOCKED`, `HISTORY_UNAVAILABLE`, `RELAY_UNAVAILABLE`, `RELAY_REFUSED`, `RELAY_RATE_LIMITED`, `RELAY_TOKENS_EMPTY`, `HISTORY_MISMATCH`, `NO_PREVIOUS_DEPLOYMENT`, `MOVE_INCOMPLETE`, `PASSKEY_UNAVAILABLE`, `PASSKEY_REJECTED`, `BACKUP_REQUIRED`, `ACCOUNT_MISMATCH`, `ACCOUNT_NOT_FOUND`, `ARTIFACT_MISMATCH`, `PAYMENT_UNCONFIRMED`, `WALLET_FAILED`, `PAYOUT_BEING_PAID`. |
@@ -460,10 +463,10 @@ Browser end-to-end test and proving benchmark: `tests/browser/run.mjs` (local qu
 
 ## React and command line
 
-- [`@stealthbridge/react`](https://github.com/stealthbridge-labs/stealthbridge-sdk/tree/main/packages/react): hooks for the wallet, private balance, private payments and receipts.
-- [`@stealthbridge/cli`](https://github.com/stealthbridge-labs/stealthbridge-sdk/tree/main/packages/cli): the `stealthbridge` command, for people, scripts and monitoring.
+- [`packages/react`](https://github.com/stealthbridge-labs/stealthbridge-sdk/tree/main/packages/react) (`@stealthbridge/react`): hooks for the wallet, private balance, private payments and receipts.
+- [`packages/cli`](https://github.com/stealthbridge-labs/stealthbridge-sdk/tree/main/packages/cli) (`@stealthbridge/cli`): the `stealthbridge` command, for people, scripts and monitoring.
 
-Both have the same version number as the SDK.
+Neither is published on npm yet: use them from this repository (`npm run test:packages` builds and tests both). Their `package.json` versions follow the SDK's.
 
 A complete Next.js app to copy: [`examples/nextjs-starter`](https://github.com/stealthbridge-labs/stealthbridge-sdk/tree/main/examples/nextjs-starter).
 
